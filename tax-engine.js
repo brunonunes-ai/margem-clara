@@ -1,0 +1,225 @@
+"use strict";
+
+const REQUIRED_SCOPE_FIELDS = [
+  "regime",
+  "activityCode",
+  "itemKind",
+  "itemCode",
+  "originState",
+  "destinationState",
+  "channel"
+];
+
+const SUPPORTED_CALCULATION = {
+  type: "percentage",
+  base: "gross_sale"
+};
+
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isISODate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
+function validateRule(rule) {
+  const errors = [];
+  if (!rule || typeof rule !== "object") {
+    return ["A regra precisa ser um objeto."];
+  }
+
+  for (const field of ["id", "version", "tax", "effectiveFrom"]) {
+    if (!isNonEmptyString(rule[field])) errors.push(`Campo obrigatório ausente: ${field}.`);
+  }
+  if (rule.effectiveFrom && !isISODate(rule.effectiveFrom)) errors.push("Data inicial de vigência inválida.");
+  if (rule.effectiveTo && !isISODate(rule.effectiveTo)) errors.push("Data final de vigência inválida.");
+
+  if (!rule.scope || typeof rule.scope !== "object") {
+    errors.push("Escopo fiscal ausente.");
+  } else {
+    for (const field of REQUIRED_SCOPE_FIELDS) {
+      if (!isNonEmptyString(rule.scope[field])) errors.push(`Escopo sem ${field}.`);
+    }
+  }
+
+  if (
+    !rule.calculation ||
+    rule.calculation.type !== SUPPORTED_CALCULATION.type ||
+    rule.calculation.base !== SUPPORTED_CALCULATION.base ||
+    !Number.isFinite(rule.calculation.ratePercent) ||
+    rule.calculation.ratePercent < 0 ||
+    rule.calculation.ratePercent > 100
+  ) {
+    errors.push("Fórmula ausente ou não suportada pelo protótipo do motor.");
+  }
+
+  const source = rule.source;
+  let validSourceUrl = false;
+  try {
+    validSourceUrl = new URL(source?.url).protocol === "https:";
+  } catch {
+    validSourceUrl = false;
+  }
+  if (!validSourceUrl) {
+    errors.push("A regra precisa de uma URL HTTPS da fonte.");
+  }
+  for (const field of ["title", "legalReference", "retrievedAt"]) {
+    if (!isNonEmptyString(source?.[field])) errors.push(`Referência da fonte sem ${field}.`);
+  }
+  if (source?.retrievedAt && !isISODate(source.retrievedAt)) errors.push("Data de consulta da fonte inválida.");
+
+  if (rule.effectiveTo && rule.effectiveTo < rule.effectiveFrom) {
+    errors.push("A vigência final não pode anteceder a vigência inicial.");
+  }
+
+  if (rule.status === "published") {
+    if (rule.review?.status !== "approved") errors.push("Regra publicada sem aprovação registrada.");
+    if (!isNonEmptyString(rule.review?.reviewer)) errors.push("Revisor responsável não informado.");
+    if (!isNonEmptyString(rule.review?.reviewedAt)) errors.push("Data da revisão não informada.");
+    if (rule.review?.reviewedAt && !isISODate(rule.review.reviewedAt)) errors.push("Data da revisão inválida.");
+    if (rule.validation?.testsPassed !== true) errors.push("Testes da regra não aprovados.");
+    if (!Array.isArray(rule.validation?.testCases) || rule.validation.testCases.length === 0) {
+      errors.push("A regra precisa ter casos de teste registrados.");
+    }
+  }
+
+  return errors;
+}
+
+function publishRule(rule) {
+  const candidate = { ...rule, status: "published" };
+  const errors = validateRule(candidate);
+  if (errors.length > 0) {
+    return { published: false, errors };
+  }
+  return { published: true, rule: candidate };
+}
+
+function isInForce(rule, date) {
+  return rule.status === "published" &&
+    rule.effectiveFrom <= date &&
+    (!rule.effectiveTo || rule.effectiveTo >= date);
+}
+
+function matchesScope(rule, profile) {
+  return REQUIRED_SCOPE_FIELDS.every((field) => {
+    const ruleValue = rule.scope[field];
+    return ruleValue === "ANY" || ruleValue === profile[field];
+  });
+}
+
+function calculateSale({ grossSale, profile, rules, date }) {
+  const missingProfile = REQUIRED_SCOPE_FIELDS.filter((field) => !isNonEmptyString(profile?.[field]));
+  if (!/^\d{14}$/.test(String(profile?.companyCnpj || "").replace(/\D/g, ""))) {
+    missingProfile.push("companyCnpj");
+  }
+  for (const field of ["revenue12m", "payroll12m"]) {
+    if (!Number.isFinite(profile?.[field]) || profile[field] < 0) missingProfile.push(field);
+  }
+  if (missingProfile.length > 0) {
+    return {
+      status: "incomplete",
+      message: "Faltam dados para identificar o cenário fiscal.",
+      missing: missingProfile
+    };
+  }
+
+  if (!Number.isFinite(grossSale) || grossSale < 0) {
+    return {
+      status: "invalid",
+      message: "O valor bruto da venda precisa ser um número igual ou maior que zero."
+    };
+  }
+
+  if (!isNonEmptyString(date)) {
+    return {
+      status: "incomplete",
+      message: "Informe a data da operação para selecionar as regras vigentes."
+    };
+  }
+
+  const applicable = (Array.isArray(rules) ? rules : []).filter((rule) =>
+    validateRule(rule).length === 0 &&
+    isInForce(rule, date) &&
+    matchesScope(rule, profile)
+  );
+
+  if (applicable.length === 0) {
+    return {
+      status: "unavailable",
+      message: "Não há regra publicada e validada para este cenário. Não foi calculada uma alíquota.",
+      missing: ["regra fiscal aprovada para o escopo e a data informados"]
+    };
+  }
+
+  const byTax = new Map();
+  for (const rule of applicable) {
+    if (byTax.has(rule.tax)) {
+      return {
+        status: "ambiguous",
+        message: `Há mais de uma regra vigente para ${rule.tax}; o cálculo foi bloqueado.`,
+        ruleIds: applicable.filter((candidate) => candidate.tax === rule.tax).map((candidate) => candidate.id)
+      };
+    }
+    byTax.set(rule.tax, rule);
+  }
+
+  const components = [...byTax.values()].map((rule) => ({
+    tax: rule.tax,
+    ruleId: rule.id,
+    version: rule.version,
+    ratePercent: rule.calculation.ratePercent,
+    amount: grossSale * rule.calculation.ratePercent / 100,
+    source: rule.source.url,
+    legalReference: rule.source.legalReference,
+    effectiveFrom: rule.effectiveFrom,
+    effectiveTo: rule.effectiveTo || null,
+    sourceRetrievedAt: rule.source.retrievedAt,
+    sourceDocumentId: rule.source.documentId || null
+  }));
+  const ratePercent = components.reduce((total, component) => total + component.ratePercent, 0);
+  const amount = components.reduce((total, component) => total + component.amount, 0);
+
+  return {
+    status: "calculated",
+    basis: grossSale,
+    ratePercent,
+    amount,
+    components,
+    disclaimer: "Resultado orientativo restrito às regras publicadas e à fórmula suportada. Confirme com contador especializado."
+  };
+}
+
+function comparePeriods({ grossSale, profile, currentRules, futureRules, currentDate, futureDate }) {
+  const current = calculateSale({ grossSale, profile, rules: currentRules, date: currentDate });
+  const future = calculateSale({ grossSale, profile, rules: futureRules, date: futureDate });
+  if (current.status !== "calculated" || future.status !== "calculated") {
+    return {
+      status: "unavailable",
+      current,
+      future,
+      message: "A comparação exige regras publicadas e validadas para os dois períodos."
+    };
+  }
+
+  return {
+    status: "compared",
+    current,
+    future,
+    rateDifferencePercentagePoints: future.ratePercent - current.ratePercent,
+    taxAmountDifference: future.amount - current.amount
+  };
+}
+
+const taxEngine = {
+  calculateSale,
+  comparePeriods,
+  publishRule,
+  validateRule
+};
+
+if (typeof module !== "undefined" && module.exports) module.exports = taxEngine;
+if (typeof globalThis !== "undefined") globalThis.MargemClaraTaxEngine = taxEngine;

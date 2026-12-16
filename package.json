@@ -1,0 +1,13 @@
+{
+  "name": "margem-clara-tax-monitor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Protótipo local de monitoramento e comparação tributária",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tax-engine.test.js tax-backend.test.js"
+  }
+}

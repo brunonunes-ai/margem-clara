@@ -1,0 +1,33 @@
+{
+  "datasetVersion": "0.1.0",
+  "status": "no-approved-rules",
+  "autopublish": false,
+  "sources": [
+    {
+      "id": "fazenda-reforma-tributaria-regulamentacao",
+      "title": "Reforma Tributária — Regulamentação",
+      "publisher": "Ministério da Fazenda",
+      "url": "https://www.gov.br/fazenda/pt-br/acesso-a-informacao/acoes-e-programas/reforma-tributaria",
+      "connectionStatus": "not_connected",
+      "lastCheckedAt": null
+    },
+    {
+      "id": "receita-reforma-tributaria-consumo",
+      "title": "Programa da Reforma Tributária do Consumo",
+      "publisher": "Receita Federal",
+      "url": "https://www.gov.br/receitafederal/pt-br/assuntos/reforma-tributaria-do-consumo",
+      "connectionStatus": "not_connected",
+      "lastCheckedAt": null
+    },
+    {
+      "id": "sebrae-simulador-reforma-tributaria",
+      "title": "Simulador da Reforma Tributária",
+      "publisher": "Sebrae",
+      "url": "https://sebrae.com.br/empreendedores/simulador-da-reforma-tributaria",
+      "role": "comparison_reference",
+      "connectionStatus": "not_connected",
+      "lastCheckedAt": null
+    }
+  ],
+  "rules": []
+}
