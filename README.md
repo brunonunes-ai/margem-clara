@@ -9,6 +9,7 @@ Inicie com `node server.js` e abra `http://127.0.0.1:4173`. O serviço consulta 
 ## Fluxo das fontes e regras
 
 - Ao informar um CNPJ válido, a interface consulta a BrasilAPI e pode preencher o CNAE principal, UF e a opção MEI/Simples confirmada pela base. O CNPJ é enviado à BrasilAPI; quando a base não confirma MEI ou Simples, o sistema não presume Lucro Presumido ou Lucro Real.
+- No GitHub Pages, a interface usa `tax-rules.json` como base pública. O motor não calcula alíquotas enquanto não houver regras com revisão e testes registrados em `status: published`.
 - As páginas permitidas ficam definidas em `tax-rules.json`; o serviço aceita somente HTTPS em `gov.br` e `sebrae.com.br`, com redirecionamentos restritos aos mesmos domínios.
 - PDFs capturados diretamente ou vinculados pelas páginas HTML são armazenados como snapshots privados, têm texto extraído para análise pela IA e podem ser baixados pelo endpoint administrativo `/api/documents/{id}/raw` com `Authorization: Bearer $ADMIN_TOKEN`. Arquivos inválidos ficam registrados como conteúdo não suportado.
 - Cada alteração detectada cria uma captura local imutável, com URL final, horário, hash SHA-256 e tipo de conteúdo.

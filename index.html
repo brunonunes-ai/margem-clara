@@ -516,10 +516,27 @@
           if (!response.ok) throw new Error("Backend indisponível");
           return response.json();
         }).then(applyTaxData).catch(() => {
-          backendConnected = false;
-          $("engine-status").textContent = "Backend indisponível. Inicie o serviço local para consultar as regras.";
-          $("current-rate-summary").textContent = "Não consultada";
-          $("future-rate-summary").textContent = "Não consultada";
+          fetch("tax-rules.json").then((response) => {
+            if (!response.ok) throw new Error("Base estática indisponível");
+            return response.json();
+          }).then((data) => {
+            const publishedRules = (data.rules || []).filter((rule) => rule.status === "published");
+            applyTaxData({
+              rules: publishedRules,
+              aiConfigured: false,
+              pendingProposals: 0,
+              sources: data.sources || []
+            });
+            backendConnected = false;
+            $("engine-status").textContent = publishedRules.length
+              ? `Base pública carregada · ${publishedRules.length} regra(s) publicada(s) · cálculo orientativo.`
+              : "Base pública carregada · nenhuma regra fiscal aprovada. Nenhuma alíquota é calculada.";
+          }).catch(() => {
+            backendConnected = false;
+            $("engine-status").textContent = "Base pública indisponível. Nenhuma alíquota foi estimada.";
+            $("current-rate-summary").textContent = "Não consultada";
+            $("future-rate-summary").textContent = "Não consultada";
+          });
         });
       }
 

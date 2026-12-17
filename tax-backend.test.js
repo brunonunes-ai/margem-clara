@@ -89,6 +89,12 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     const scriptResponse = await fetch(`${baseUrl}/cnpj-lookup.js`);
     assert.equal(scriptResponse.status, 200);
     assert.match(await scriptResponse.text(), /lookupCnpj/);
+
+    const rulesResponse = await fetch(`${baseUrl}/tax-rules.json`);
+    assert.equal(rulesResponse.status, 200);
+    const rules = await rulesResponse.json();
+    assert.equal(rules.status, "no-approved-rules");
+    assert.equal(rules.rules.length, 0);
   });
 });
 
