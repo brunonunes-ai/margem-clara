@@ -21,8 +21,13 @@ test("returns the primary activity and state from the public CNPJ record", () =>
     cnae_fiscal: 4781400,
     cnae_fiscal_descricao: "Comércio varejista de artigos do vestuário",
     uf: "SP",
+    razao_social: "EMPRESA EXEMPLO LTDA",
+    nome_fantasia: "Empresa Exemplo",
     descricao_situacao_cadastral: "ATIVA"
   }), {
+    legalName: "EMPRESA EXEMPLO LTDA",
+    tradeName: "Empresa Exemplo",
+    companyName: "Empresa Exemplo",
     cnae: "4781400",
     cnaeDescription: "Comércio varejista de artigos do vestuário",
     state: "SP",
@@ -47,4 +52,14 @@ test("looks up a validated CNPJ through BrasilAPI", async () => {
   assert.equal(requestedUrl, "https://brasilapi.com.br/api/cnpj/v1/11222333000181");
   assert.equal(result.cnae, "4781400");
   assert.equal(result.taxRegime, "mei");
+});
+
+test("prefers trade name for display and preserves legal name", () => {
+  const company = mapCompanyData({
+    razao_social: "EMPRESA EXEMPLO LTDA",
+    nome_fantasia: "Empresa Exemplo"
+  });
+  assert.equal(company.legalName, "EMPRESA EXEMPLO LTDA");
+  assert.equal(company.tradeName, "Empresa Exemplo");
+  assert.equal(company.companyName, "Empresa Exemplo");
 });

@@ -7,7 +7,7 @@
   ];
 
   function normalizeCnpj(value) {
-    return String(value || "").replace(/[^a-z0-9]/gi, "").toUpperCase();
+    return String(value || "").replace(/\D/g, "");
   }
 
   function calculateDigit(value, weights) {
@@ -19,7 +19,7 @@
 
   function isValidCnpj(value) {
     const cnpj = normalizeCnpj(value);
-    if (!/^[A-Z0-9]{12}\d{2}$/.test(cnpj) || /^(\d)\1{13}$/.test(cnpj)) return false;
+    if (!/^\d{14}$/.test(cnpj) || /^(\d)\1{13}$/.test(cnpj)) return false;
     const firstDigit = calculateDigit(cnpj.slice(0, 12), SIMPLE_CHECKSUM_WEIGHTS[0]);
     const secondDigit = calculateDigit(cnpj.slice(0, 12) + firstDigit, SIMPLE_CHECKSUM_WEIGHTS[1]);
     return cnpj.endsWith(firstDigit + secondDigit);
@@ -32,11 +32,16 @@
 
     const cnae = payload.cnae_fiscal == null ? "" : String(payload.cnae_fiscal);
     const state = typeof payload.uf === "string" && /^[A-Z]{2}$/.test(payload.uf) ? payload.uf : "";
+    const legalName = typeof payload.razao_social === "string" ? payload.razao_social.trim() : "";
+    const tradeName = typeof payload.nome_fantasia === "string" ? payload.nome_fantasia.trim() : "";
     let taxRegime = "";
     if (payload.opcao_pelo_mei === true) taxRegime = "mei";
     else if (payload.opcao_pelo_simples === true) taxRegime = "simples-nacional";
 
     return {
+      legalName,
+      tradeName,
+      companyName: tradeName || legalName,
       cnae,
       cnaeDescription: typeof payload.cnae_fiscal_descricao === "string" ? payload.cnae_fiscal_descricao : "",
       state,
