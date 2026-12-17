@@ -5,7 +5,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { createTaxBackend, fetchOfficialPage, htmlToText, isAllowedHost } = require("./tax-backend");
+const {
+  createTaxBackend,
+  fetchOfficialPage,
+  htmlToText,
+  extractPdfLinks,
+  extractDocumentText,
+  isAllowedHost
+} = require("./tax-backend");
 
 const source = {
   id: "official-test",
@@ -28,7 +35,7 @@ const companyProfile = {
 };
 
 async function withBackend(options, run) {
-  const dataDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "margem-clara-test-"));
+  const dataDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "calculadora-reforma-tributaria-test-"));
   const backend = createTaxBackend({
     dataDirectory,
     sourceCatalog: [source],
@@ -49,6 +56,40 @@ async function withBackend(options, run) {
 
 test("HTML extraction ignores script and style payloads", () => {
   assert.equal(htmlToText("<h1>Regra</h1><script>alert(1)</script><style>.x{}</style> publicada"), "Regra publicada");
+});
+
+test("PDF links are restricted to allowed government portals", () => {
+  const html = `
+    <a href="https://www.gov.br/fazenda/arquivo.pdf">Oficial</a>
+    <a href="https://example.com/falso.pdf">Falso</a>
+  `;
+  assert.deepEqual(
+    extractPdfLinks(html, "https://www.gov.br/fazenda/pagina"),
+    ["https://www.gov.br/fazenda/arquivo.pdf"]
+  );
+});
+
+test("PDF text extraction supports an injectable parser", async () => {
+  const pdfBytes = Buffer.from("%PDF-1.7");
+  const text = await extractDocumentText(
+    "application/pdf",
+    pdfBytes,
+    async () => ({ text: "Artigo 1 — Vigência em 2027." })
+  );
+  assert.equal(text, "Artigo 1 — Vigência em 2027.");
+});
+
+test("serves the Pages entry point and the CNPJ lookup script with the required CSP", async () => {
+  await withBackend({}, async ({ baseUrl }) => {
+    const pageResponse = await fetch(baseUrl);
+    assert.equal(pageResponse.status, 200);
+    assert.match(await pageResponse.text(), /<title>Calculadora Reforma Tributária<\/title>/);
+    assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/brasilapi\.com\.br/);
+
+    const scriptResponse = await fetch(`${baseUrl}/cnpj-lookup.js`);
+    assert.equal(scriptResponse.status, 200);
+    assert.match(await scriptResponse.text(), /lookupCnpj/);
+  });
 });
 
 test("source allowlist rejects unrelated and suffix-spoofed hosts", () => {
@@ -110,6 +151,32 @@ test("sync stores an immutable source snapshot and keeps AI proposals pending", 
     assert.equal(aiCalls, 1);
     const files = await fs.readdir(path.join(dataDirectory, "documents"));
     assert.equal(files.length, 1);
+  });
+});
+
+test("sync extracts text from a direct PDF source", async () => {
+  await withBackend({
+    fetchImpl: async () => new Response(Buffer.from("%PDF-1.7"), {
+      status: 200,
+      headers: { "content-type": "application/pdf" }
+    }),
+    pdfExtractor: async () => ({ text: "Lei oficial publicada em 2027." }),
+    summarizeDocument: async ({ document }) => {
+      assert.equal(document.text, "Lei oficial publicada em 2027.");
+      return { summary: "Resumo do PDF.", changes: [], proposals: [] };
+    }
+  }, async ({ backend, baseUrl }) => {
+    const result = await backend.syncSources();
+    assert.equal(result[0].status, "summarized");
+    const state = backend.getState();
+    assert.equal(state.documents[0].contentType, "application/pdf");
+    assert.equal(state.documents[0].analysis.summary, "Resumo do PDF.");
+    const rawResponse = await fetch(`${baseUrl}/api/documents/${state.documents[0].id}/raw`, {
+      headers: { authorization: "Bearer test-admin-token" }
+    });
+    assert.equal(rawResponse.status, 200);
+    assert.equal(rawResponse.headers.get("content-type"), "application/pdf");
+    assert.equal(Buffer.from(await rawResponse.arrayBuffer()).toString("utf8"), "%PDF-1.7");
   });
 });
 

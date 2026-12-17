@@ -222,4 +222,4 @@ const taxEngine = {
 };
 
 if (typeof module !== "undefined" && module.exports) module.exports = taxEngine;
-if (typeof globalThis !== "undefined") globalThis.MargemClaraTaxEngine = taxEngine;
+if (typeof globalThis !== "undefined") globalThis.CalculadoraReformaTributariaTaxEngine = taxEngine;

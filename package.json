@@ -1,5 +1,5 @@
 {
-  "name": "margem-clara-tax-monitor",
+  "name": "calculadora-reforma-tributaria-tax-monitor",
   "version": "0.1.0",
   "private": true,
   "description": "Protótipo local de monitoramento e comparação tributária",
@@ -8,6 +8,9 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tax-engine.test.js tax-backend.test.js"
+    "test": "node --test tax-engine.test.js tax-backend.test.js cnpj-lookup.test.js"
+  },
+  "dependencies": {
+    "pdf-parse": "^1.1.1"
   }
 }

@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { calculateSale, comparePeriods, publishRule } = require("./tax-engine");
+const pdfParse = require("pdf-parse");
 
 const MAX_SOURCE_BYTES = 4 * 1024 * 1024;
 const MAX_AI_TEXT_CHARS = 60000;
@@ -38,6 +39,45 @@ function htmlToText(html) {
     .trim();
 }
 
+function extractPdfLinks(html, baseUrl) {
+  const links = [];
+  for (const match of html.matchAll(/<a\b[^>]*\bhref\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/gi)) {
+    const href = match[1] || match[2];
+    if (!href) continue;
+    try {
+      const url = new URL(href, baseUrl);
+      if (
+        url.protocol === "https:" &&
+        isAllowedHost(url.hostname) &&
+        (/\.pdf(?:$|[?#])/i.test(url.pathname) || /pdf/i.test(url.search))
+      ) {
+        links.push(url.toString());
+      }
+    } catch {
+      continue;
+    }
+  }
+  return [...new Set(links)];
+}
+
+async function extractDocumentText(contentType, bytes, pdfExtractor) {
+  if (/^text\/|application\/(json|xml)/i.test(contentType)) {
+    return htmlToText(bytes.toString("utf8"));
+  }
+  if (/application\/pdf/i.test(contentType)) {
+    try {
+      const result = typeof pdfExtractor === "function"
+        ? await pdfExtractor(bytes)
+        : await pdfParse(bytes);
+      const text = typeof result === "string" ? result : result?.text;
+      return typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
 async function readResponseLimited(response, limit) {
   const declaredLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > limit) {
@@ -67,7 +107,7 @@ async function fetchOfficialPage(fetchImpl, initialUrl) {
       throw new Error("URL fora da lista permitida de fontes.");
     }
     const response = await fetchImpl(url, {
-      headers: { "user-agent": "MargemClara-TaxMonitor/0.1 (+public-source-monitor)" },
+      headers: { "user-agent": "CalculadoraReformaTributaria-TaxMonitor/0.1 (+public-source-monitor)" },
       redirect: "manual",
       signal: AbortSignal.timeout(20000)
     });
@@ -162,6 +202,7 @@ function createTaxBackend(options = {}) {
   const dataDirectory = options.dataDirectory || path.join(__dirname, "data");
   const sourceCatalog = options.sourceCatalog || require("./tax-rules.json").sources;
   const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const pdfExtractor = options.pdfExtractor;
   const aiConfig = options.aiConfig || {};
   const adminToken = options.adminToken || process.env.ADMIN_TOKEN || "";
   const now = options.now || (() => new Date());
@@ -342,15 +383,15 @@ function createTaxBackend(options = {}) {
           const document = {
             ...previousDocument,
             retrievedAt: previousDocument.retrievedAt || checkedAt,
-            text: /^text\/|application\/(json|xml)/i.test(previousDocument.contentType || "")
-              ? htmlToText(previousRaw.toString("utf8"))
-              : ""
+            text: await extractDocumentText(previousDocument.contentType || "", previousRaw, pdfExtractor)
           };
           const analysis = await analyzeDocument(source, document);
           await saveState();
+          await syncPdfAttachments(source, document, checkedAt);
           return { sourceId: source.id, changed: false, status: analysis.status, documentId: document.id };
         }
         await saveState();
+        await syncPdfAttachments(source, previousDocument, checkedAt);
         return { sourceId: source.id, changed: false, status: "unchanged" };
       }
 
@@ -367,14 +408,13 @@ function createTaxBackend(options = {}) {
         sha256,
         contentType,
         storagePath: path.relative(dataDirectory, rawPath),
-        text: /^text\/|application\/(json|xml)/i.test(contentType)
-          ? htmlToText(bytes.toString("utf8"))
-          : ""
+        text: await extractDocumentText(contentType, bytes, pdfExtractor)
       };
       state.documents.unshift({ ...document, text: undefined });
       record.lastChangedAt = checkedAt;
       record.lastDocumentId = documentId;
       const analysis = await analyzeDocument(source, document);
+      await syncPdfAttachments(source, document, checkedAt);
       return { sourceId: source.id, changed: true, status: analysis.status, documentId };
     } catch (error) {
       const record = state.sources.find((item) => item.id === source.id);
@@ -384,6 +424,82 @@ function createTaxBackend(options = {}) {
       await saveState();
       return { sourceId: source.id, changed: false, status: "error", error: record.lastError };
     }
+  }
+
+  async function syncPdfAttachment(source, pdfUrl, checkedAt) {
+    try {
+      const response = await fetchOfficialPage(fetchImpl, pdfUrl);
+      if (!response.ok) throw new Error(`Anexo PDF respondeu HTTP ${response.status}.`);
+      const finalUrl = new URL(response.url || pdfUrl);
+      if (finalUrl.protocol !== "https:" || !isAllowedHost(finalUrl.hostname)) {
+        throw new Error("Anexo PDF redirecionou para domínio fora da lista permitida.");
+      }
+      const contentType = response.headers.get("content-type") || "";
+      if (!/application\/pdf/i.test(contentType) && !/\.pdf(?:$|[?#])/i.test(finalUrl.pathname)) {
+        return { url: finalUrl.toString(), status: "not_pdf" };
+      }
+      const bytes = await readResponseLimited(response, MAX_SOURCE_BYTES);
+      const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
+      const previousDocument = state.documents.find((item) =>
+        item.sourceId === source.id && (item.url === finalUrl.toString() || item.sha256 === sha256)
+      );
+      if (previousDocument?.sha256 === sha256) {
+        if (!["summarized", "unsupported_document"].includes(previousDocument.analysis?.status)) {
+          const previousRaw = await fs.readFile(path.join(dataDirectory, previousDocument.storagePath));
+          const document = {
+            ...previousDocument,
+            text: await extractDocumentText(previousDocument.contentType || "", previousRaw, pdfExtractor)
+          };
+          const analysis = await analyzeDocument(source, document);
+          return { url: finalUrl.toString(), changed: false, status: analysis.status, documentId: document.id };
+        }
+        return { url: finalUrl.toString(), changed: false, status: "unchanged", documentId: previousDocument.id };
+      }
+
+      const documentId = crypto.randomUUID();
+      const rawPath = path.join(documentsDirectory, `${documentId}.source`);
+      await fs.writeFile(rawPath, bytes, { mode: 0o600 });
+      const document = {
+        id: documentId,
+        sourceId: source.id,
+        publisher: source.publisher,
+        title: `${source.title} — anexo PDF`,
+        url: finalUrl.toString(),
+        retrievedAt: checkedAt,
+        sha256,
+        contentType: contentType || "application/pdf",
+        storagePath: path.relative(dataDirectory, rawPath),
+        text: await extractDocumentText(contentType || "application/pdf", bytes, pdfExtractor)
+      };
+      state.documents.unshift({ ...document, text: undefined });
+      const record = state.sources.find((item) => item.id === source.id);
+      record.lastChangedAt = checkedAt;
+      const analysis = await analyzeDocument(source, document);
+      return { url: finalUrl.toString(), changed: true, status: analysis.status, documentId };
+    } catch (error) {
+      return {
+        url: pdfUrl,
+        changed: false,
+        status: "error",
+        error: String(error.message || "Falha ao capturar PDF.").slice(0, 300)
+      };
+    }
+  }
+
+  async function syncPdfAttachments(source, document, checkedAt) {
+    if (!/text\/html|application\/xhtml/i.test(document.contentType || "")) return [];
+    let html;
+    try {
+      html = (await fs.readFile(path.join(dataDirectory, document.storagePath))).toString("utf8");
+    } catch {
+      return [];
+    }
+    const links = extractPdfLinks(html, document.url).slice(0, 20);
+    const results = [];
+    for (const pdfUrl of links) {
+      results.push(await syncPdfAttachment(source, pdfUrl, checkedAt));
+    }
+    return results;
   }
 
   async function syncSources() {
@@ -427,9 +543,11 @@ function createTaxBackend(options = {}) {
       return response.end();
     }
     const staticFiles = new Map([
-      ["/", ["margem-clara.html", "text/html; charset=utf-8"]],
-      ["/margem-clara.html", ["margem-clara.html", "text/html; charset=utf-8"]],
-      ["/tax-engine.js", ["tax-engine.js", "text/javascript; charset=utf-8"]]
+      ["/", ["index.html", "text/html; charset=utf-8"]],
+      ["/index.html", ["index.html", "text/html; charset=utf-8"]],
+      ["/margem-clara.html", ["index.html", "text/html; charset=utf-8"]],
+      ["/tax-engine.js", ["tax-engine.js", "text/javascript; charset=utf-8"]],
+      ["/cnpj-lookup.js", ["cnpj-lookup.js", "text/javascript; charset=utf-8"]]
     ]);
     if (request.method === "GET" && staticFiles.has(url.pathname)) {
       const [filename, contentType] = staticFiles.get(url.pathname);
@@ -439,7 +557,7 @@ function createTaxBackend(options = {}) {
         "cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-frame-options": "DENY",
-        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://brasilapi.com.br; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"
       });
       return response.end(content);
     }
@@ -460,6 +578,24 @@ function createTaxBackend(options = {}) {
     }
     if (request.method === "GET" && url.pathname === "/api/documents") {
       return jsonResponse(response, 200, state.documents.map(({ text, storagePath, ...document }) => document));
+    }
+    const documentRawMatch = /^\/api\/documents\/([^/]+)\/raw$/.exec(url.pathname);
+    if (request.method === "GET" && documentRawMatch) {
+      if (!authorize(request)) return jsonResponse(response, 401, { error: "Autorização administrativa necessária." });
+      const document = state.documents.find((item) => item.id === decodeURIComponent(documentRawMatch[1]));
+      if (!document) return jsonResponse(response, 404, { error: "Documento não encontrado." });
+      try {
+        const bytes = await fs.readFile(path.join(dataDirectory, document.storagePath));
+        response.writeHead(200, {
+          "content-type": document.contentType || "application/octet-stream",
+          "content-disposition": `inline; filename="${document.id}.source"`,
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        });
+        return response.end(bytes);
+      } catch {
+        return jsonResponse(response, 404, { error: "Arquivo capturado não encontrado." });
+      }
     }
     if (request.method === "GET" && url.pathname === "/api/proposals") {
       if (!authorize(request)) return jsonResponse(response, 401, { error: "Autorização administrativa necessária." });
@@ -562,6 +698,8 @@ module.exports = {
   createTaxBackend,
   fetchOfficialPage,
   htmlToText,
+  extractPdfLinks,
+  extractDocumentText,
   isAllowedHost,
   validateRuleCases
 };

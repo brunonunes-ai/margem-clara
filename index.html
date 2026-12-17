@@ -194,7 +194,9 @@
           <div class="subsection">Sua empresa</div>
           <div class="field full">
             <label for="cnpj">CNPJ da empresa</label>
-            <input id="cnpj" inputmode="numeric" autocomplete="off" placeholder="00.000.000/0000-00">
+            <input id="cnpj" inputmode="text" autocomplete="off" placeholder="00.000.000/0000-00" aria-describedby="cnpj-lookup-status">
+            <p class="hint">A consulta envia o CNPJ à BrasilAPI. CNAE e situação de MEI/Simples podem ser preenchidos automaticamente.</p>
+            <p class="hint" id="cnpj-lookup-status" role="status" aria-live="polite"></p>
           </div>
           <div class="field">
             <label for="tax-regime">Regime tributário</label>
@@ -213,6 +215,7 @@
           <div class="field">
             <label for="cnae">CNAE da atividade</label>
             <input id="cnae" inputmode="numeric" placeholder="Ex.: 4781400" autocomplete="off">
+            <p class="hint" id="cnae-description"></p>
           </div>
           <div class="field">
             <label for="destination-state">UF do cliente / destino</label>
@@ -350,6 +353,7 @@
     </div>
     <div class="footer-note"><span>Protótipo · dados de demonstração</span><a href="#form-title" id="reset-link">Restaurar exemplo</a></div>
   </main>
+  <script src="cnpj-lookup.js"></script>
   <script src="tax-engine.js"></script>
   <script>
     (() => {
@@ -360,6 +364,9 @@
       let selectedScenario = "consumer";
       let backendConnected = false;
       let simulationRequestId = 0;
+      let cnpjLookupTimer = null;
+      let cnpjLookupController = null;
+      let cnpjLookupRequestId = 0;
       const value = (id) => Math.max(0, Number($(id).value) || 0);
       const fmt = (amount) => money.format(Number.isFinite(amount) ? amount : 0);
       const pct = (amount) => `${(Number.isFinite(amount) ? amount : 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
@@ -406,7 +413,7 @@
           return;
         }
         const profile = {
-          companyCnpj: $("cnpj").value.replace(/\D/g, ""),
+          companyCnpj: CnpjLookup.normalizeCnpj($("cnpj").value),
           regime: $("tax-regime").value,
           activityCode: $("cnae").value.trim(),
           itemKind: kind,
@@ -515,6 +522,57 @@
         });
       }
 
+      async function lookupCompany(cnpj, requestId) {
+        cnpjLookupController = new AbortController();
+        $("cnpj-lookup-status").textContent = "Consultando cadastro público...";
+        try {
+          const company = await CnpjLookup.lookupCnpj(cnpj, { signal: cnpjLookupController.signal });
+          if (requestId !== cnpjLookupRequestId) return;
+          $("cnae").value = company.cnae;
+          $("cnae-description").textContent = company.cnaeDescription
+            ? `Atividade principal: ${company.cnaeDescription}`
+            : "";
+          $("company-state").value = company.state;
+          $("tax-regime").value = company.taxRegime;
+          const regimeMessage = company.taxRegime
+            ? `Regime identificado: ${company.taxRegime === "mei" ? "MEI" : "Simples Nacional"}.`
+            : "A base não confirmou MEI ou Simples Nacional; selecione o regime com seu contador.";
+          const registrationMessage = company.registrationStatus
+            ? ` Situação cadastral: ${company.registrationStatus}.`
+            : "";
+          $("cnpj-lookup-status").textContent = `Dados recebidos da BrasilAPI. ${regimeMessage}${registrationMessage}`;
+          render();
+        } catch (error) {
+          if (error.name === "AbortError" || requestId !== cnpjLookupRequestId) return;
+          $("cnpj-lookup-status").textContent = error.message || "Não foi possível consultar este CNPJ.";
+        }
+      }
+
+      function handleCnpjInput() {
+        const cnpj = CnpjLookup.normalizeCnpj($("cnpj").value);
+        cnpjLookupRequestId += 1;
+        const requestId = cnpjLookupRequestId;
+        window.clearTimeout(cnpjLookupTimer);
+        if (cnpjLookupController) cnpjLookupController.abort();
+        $("cnae").value = "";
+        $("cnae-description").textContent = "";
+        $("company-state").value = "";
+        $("tax-regime").value = "";
+        if (!cnpj) {
+          $("cnpj-lookup-status").textContent = "";
+          return;
+        }
+        if (cnpj.length < 14) {
+          $("cnpj-lookup-status").textContent = "Digite os 14 caracteres do CNPJ para consultar.";
+          return;
+        }
+        if (!CnpjLookup.isValidCnpj(cnpj)) {
+          $("cnpj-lookup-status").textContent = "CNPJ inválido. Confira os caracteres e dígitos verificadores.";
+          return;
+        }
+        cnpjLookupTimer = window.setTimeout(() => lookupCompany(cnpj, requestId), 450);
+      }
+
       function setKind(next) {
         kind = next;
         const product = kind === "product";
@@ -537,6 +595,7 @@
       }
 
       inputs.forEach((input) => input.addEventListener("input", render));
+      $("cnpj").addEventListener("input", handleCnpjInput);
       $("split-payment").addEventListener("change", render);
       for (const scenario of ["consumer", "reseller", "ecommerce"]) {
         const card = $(`${scenario}-scenario`);
@@ -557,6 +616,11 @@
         event.preventDefault();
         setKind("product");
         $("cnpj").value = "";
+        $("tax-regime").value = "";
+        $("company-state").value = "";
+        $("cnae").value = "";
+        $("cnpj-lookup-status").textContent = "";
+        $("cnae-description").textContent = "";
         $("tax-code").value = "";
         $("machine-fee").value = "2.5";
         $("ecommerce-fee").value = "12";

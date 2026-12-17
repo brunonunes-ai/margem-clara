@@ -20,7 +20,7 @@ async function main() {
     backend.server.once("error", reject);
     backend.server.listen(port, host, resolve);
   });
-  console.log(`Margem Clara local: http://${host}:${port}`);
+  console.log(`Calculadora da Reforma Tributária local: http://${host}:${port}`);
   console.log(`Monitoramento de fontes: a cada ${Math.round(pollInterval / 60000)} minuto(s).`);
   if (!process.env.ADMIN_TOKEN) {
     console.warn("ADMIN_TOKEN ausente: sincronização manual e revisão de propostas estão bloqueadas.");
