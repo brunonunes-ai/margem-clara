@@ -197,7 +197,7 @@
             <input id="cnpj" inputmode="text" autocomplete="off" placeholder="00.000.000/0000-00" aria-describedby="cnpj-lookup-status">
             <p class="hint">A consulta envia o CNPJ à BrasilAPI. CNAE e situação de MEI/Simples podem ser preenchidos automaticamente.</p>
             <p class="hint" id="cnpj-lookup-status" role="status" aria-live="polite"></p>
-            <p class="hint" id="company-name" style="font-weight: 700; color: var(--green);"></p>
+            <p id="company-name" style="margin: 8px 0 0; color: var(--green); font-size: 13px; font-weight: 750; white-space: pre-line;"></p>
           </div>
           <div class="field">
             <label for="tax-regime">Regime tributário</label>
@@ -311,10 +311,14 @@
           <div class="break-row"><span>Preço de venda</span><strong id="break-price">R$ 50,00</strong></div>
           <div class="break-row"><span id="direct-cost-line">Custo de compra</span><strong id="break-cost">− R$ 20,00</strong></div>
           <div class="break-row"><span>Outros custos</span><strong id="break-extra">− R$ 3,00</strong></div>
-          <div class="break-row"><span>Tributos</span><strong id="break-tax">Aguardando regra</strong></div>
+          <div class="break-row"><span>Tributos estimados atuais</span><strong id="break-tax">Aguardando regra</strong></div>
+          <div class="break-row"><span>Tributos estimados em 2027</span><strong id="break-tax-2027">Aguardando regra</strong></div>
           <div class="break-row"><span>Taxa da maquininha</span><strong id="break-machine">− R$ 1,25</strong></div>
           <div class="break-row" id="ecommerce-fee-row" hidden><span>Taxa do e-commerce</span><strong id="break-ecommerce">− R$ 6,60</strong></div>
-          <div class="break-row total"><span>Contribuição antes de tributos</span><strong id="break-profit">—</strong></div>
+          <div class="break-row total"><span>Contribuição após tributos atuais</span><strong id="break-profit">—</strong></div>
+          <div class="break-row"><span>Margem após tributos atuais</span><strong id="break-net-margin">—</strong></div>
+          <div class="break-row total"><span>Contribuição após tributos em 2027</span><strong id="break-profit-2027">—</strong></div>
+          <div class="break-row"><span>Margem após tributos em 2027</span><strong id="break-net-margin-2027">—</strong></div>
         </div>
         <div class="callout"><span class="bulb" aria-hidden="true">i</span><span id="insight">O lucro líquido e a diferença tributária de 2027 aparecem quando houver regras aprovadas para os dois períodos.</span></div>
         <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Consulta orientativa, não é apuração fiscal.</strong> Os cálculos dependem das regras publicadas e do perfil informado; confirme dúvidas ou divergências com um contador especializado.</span></div>
@@ -365,6 +369,7 @@
       let selectedScenario = "consumer";
       let backendConnected = false;
       let staticRules = [];
+      let staticRulesWarning = "";
       let simulationRequestId = 0;
       let cnpjLookupTimer = null;
       let cnpjLookupController = null;
@@ -401,11 +406,15 @@
         $("break-price").textContent = fmt(current.price);
         $("break-cost").textContent = `− ${fmt(current.cost)}`;
         $("break-extra").textContent = `− ${fmt(current.extra)}`;
-        $("break-tax").textContent = "Aguardando regra";
+        $("break-tax").textContent = "Calculando...";
+        $("break-tax-2027").textContent = "Calculando...";
         $("break-machine").textContent = `− ${fmt(current.machineFee)}`;
         $("break-ecommerce").textContent = `− ${fmt(current.ecommerceFee)}`;
         $("ecommerce-fee-row").hidden = selectedScenario !== "ecommerce";
-        $("break-profit").textContent = fmt(current.contribution);
+        $("break-profit").textContent = "Calculando...";
+        $("break-net-margin").textContent = "Calculando...";
+        $("break-profit-2027").textContent = "Calculando...";
+        $("break-net-margin-2027").textContent = "Calculando...";
         updateEngineStatus(current.price);
       }
 
@@ -429,7 +438,7 @@
               profile,
               currentRules: staticRules,
               futureRules: staticRules,
-              currentDate: "2026-12-17",
+              currentDate: new Date().toISOString().slice(0, 10),
               futureDate: "2027-01-01"
             });
             renderComparison(comparison);
@@ -473,6 +482,32 @@
 
       function renderComparison(comparison) {
         const result = comparison.current;
+        const selectedFinancials = calculateBeforeTax(value(`${selectedScenarioName()}-price`), selectedScenario);
+        const taxText = (taxResult) => taxResult?.status === "calculated"
+          ? `${fmt(taxResult.amount)} (${pct(taxResult.ratePercent)})`
+          : "Indisponível";
+        $("break-tax").textContent = taxText(comparison.current);
+        $("break-tax-2027").textContent = taxText(comparison.future);
+        if (comparison.current.status === "calculated") {
+          const afterTaxContribution = selectedFinancials.contribution - comparison.current.amount;
+          $("break-profit").textContent = fmt(afterTaxContribution);
+          $("break-net-margin").textContent = pct(selectedFinancials.price > 0
+            ? afterTaxContribution / selectedFinancials.price * 100
+            : 0);
+        } else {
+          $("break-profit").textContent = "Não calculado";
+          $("break-net-margin").textContent = "Não calculada";
+        }
+        if (comparison.future.status === "calculated") {
+          const afterTaxContribution2027 = selectedFinancials.contribution - comparison.future.amount;
+          $("break-profit-2027").textContent = fmt(afterTaxContribution2027);
+          $("break-net-margin-2027").textContent = pct(selectedFinancials.price > 0
+            ? afterTaxContribution2027 / selectedFinancials.price * 100
+            : 0);
+        } else {
+          $("break-profit-2027").textContent = "Não calculado";
+          $("break-net-margin-2027").textContent = "Não calculada";
+        }
         const describeSources = (components) => components.map((component) => {
           const endDate = component.effectiveTo ? ` a ${component.effectiveTo}` : " em diante";
           return `${component.legalReference} · v${component.version} · vigência ${component.effectiveFrom}${endDate} · consultada ${component.sourceRetrievedAt} · ${component.source}`;
@@ -502,7 +537,9 @@
           $("current-source-summary").textContent = result.status === "calculated" ? describeSources(result.components) : "Nenhuma regra aprovada carregada";
           $("future-source-summary").textContent = comparison.future.status === "calculated" ? describeSources(comparison.future.components) : "Nenhuma regra aprovada carregada";
         } else if (comparison.status === "compared") {
-          $("engine-status").textContent = "Motor próprio: regras atuais e de 2027 aplicadas ao mesmo perfil. Consulte as fontes e versões antes de usar como referência.";
+          $("engine-status").textContent = staticRulesWarning
+            ? `Cálculo demonstrativo: ${staticRulesWarning}`
+            : "Motor próprio: regras atuais e de 2027 aplicadas ao mesmo perfil. Consulte as fontes e versões antes de usar como referência.";
           $("current-rate-summary").textContent = pct(comparison.current.ratePercent);
           $("future-rate-summary").textContent = pct(comparison.future.ratePercent);
           $("impact-current").textContent = fmt(comparison.current.amount);
@@ -514,9 +551,14 @@
         } else {
           $("engine-status").textContent = `Motor próprio: cálculo bloqueado (${result.message}).`;
         }
+
       }
 
-      function applyTaxData(data) {
+      function selectedScenarioName() {
+        return { consumer: "consumer", reseller: "reseller", ecommerce: "ecommerce" }[selectedScenario];
+      }
+
+      function applyTaxData(data, useBackend = true) {
         const statusIds = {
           "fazenda-reforma-tributaria-regulamentacao": "source-fazenda-status",
           "receita-reforma-tributaria-consumo": "source-receita-status",
@@ -530,7 +572,7 @@
             : source.connectionStatus === "error" ? "Falha na consulta" : "Aguardando consulta";
           $(targetId).textContent = status;
         }
-        backendConnected = true;
+        backendConnected = useBackend;
         const aiStatus = data.aiConfigured ? "IA configurada" : "IA não configurada";
         $("engine-status").textContent = `Backend conectado · ${data.rules.length} regra(s) publicada(s) · ${aiStatus} · ${data.pendingProposals} proposta(s) pendente(s).`;
         render();
@@ -546,17 +588,17 @@
             return response.json();
           }).then((data) => {
             const publishedRules = (data.rules || []).filter((rule) => rule.status === "published");
-              staticRules = publishedRules;
+            staticRules = publishedRules;
+            staticRulesWarning = data.warning || "";
             applyTaxData({
               rules: publishedRules,
               aiConfigured: false,
               pendingProposals: 0,
               sources: data.sources || []
-            });
-            backendConnected = false;
-            $("engine-status").textContent = publishedRules.length
-              ? `Base pública carregada · ${publishedRules.length} regra(s) publicada(s) · cálculo orientativo.`
-              : "Base pública carregada · nenhuma regra fiscal aprovada. Nenhuma alíquota é calculada.";
+            }, false);
+            if (publishedRules.length === 0) {
+              $("engine-status").textContent = "Base pública carregada · nenhuma regra fiscal aprovada. Nenhuma alíquota é calculada.";
+            }
           }).catch(() => {
             backendConnected = false;
             $("engine-status").textContent = "Base pública indisponível. Nenhuma alíquota foi estimada.";
@@ -572,10 +614,12 @@
         try {
           const company = await CnpjLookup.lookupCnpj(cnpj, { signal: cnpjLookupController.signal });
           if (requestId !== cnpjLookupRequestId) return;
-          $("company-name").textContent = company.companyName ? `Empresa: ${company.companyName}` : "";
-          $("company-name").title = company.legalName && company.tradeName
-            ? `Razão social: ${company.legalName}`
-            : "";
+          const companyNameLines = [];
+          if (company.tradeName) companyNameLines.push(`Nome fantasia: ${company.tradeName}`);
+          if (company.legalName) companyNameLines.push(`Razão social: ${company.legalName}`);
+          if (companyNameLines.length === 0 && company.companyName) companyNameLines.push(`Empresa: ${company.companyName}`);
+          $("company-name").textContent = companyNameLines.join("\n");
+          $("company-name").title = "";
           $("cnae").value = company.cnae;
           $("cnae-description").textContent = company.cnaeDescription
             ? `Atividade principal: ${company.cnaeDescription}`

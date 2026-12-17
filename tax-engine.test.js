@@ -53,6 +53,39 @@ test("does not calculate when no validated rule covers the scenario", () => {
   assert.match(result.message, /Não foi calculada uma alíquota/);
 });
 
+test("generic public rules calculate without requiring irrelevant company details", () => {
+  const genericRule = approvedRule({
+    scope: {
+      regime: "ANY",
+      activityCode: "ANY",
+      itemKind: "ANY",
+      itemCode: "ANY",
+      originState: "ANY",
+      destinationState: "ANY",
+      channel: "ANY"
+    }
+  });
+  const result = calculateSale({
+    grossSale: 100,
+    profile: {},
+    rules: [genericRule],
+    date: today
+  });
+  assert.equal(result.status, "calculated");
+  assert.equal(result.amount, 5);
+});
+
+test("a rule with a specific scope still requires that scope to be provided", () => {
+  const result = calculateSale({
+    grossSale: 100,
+    profile: {},
+    rules: [approvedRule()],
+    date: today
+  });
+  assert.equal(result.status, "incomplete");
+  assert.ok(result.missing.includes("regime"));
+});
+
 test("does not apply an AI draft or a rule missing its legal source", () => {
   const draft = approvedRule({ status: "proposed" });
   const noSource = approvedRule({ source: null });

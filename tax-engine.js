@@ -112,21 +112,6 @@ function matchesScope(rule, profile) {
 }
 
 function calculateSale({ grossSale, profile, rules, date }) {
-  const missingProfile = REQUIRED_SCOPE_FIELDS.filter((field) => !isNonEmptyString(profile?.[field]));
-  if (!/^\d{14}$/.test(String(profile?.companyCnpj || "").replace(/\D/g, ""))) {
-    missingProfile.push("companyCnpj");
-  }
-  for (const field of ["revenue12m", "payroll12m"]) {
-    if (!Number.isFinite(profile?.[field]) || profile[field] < 0) missingProfile.push(field);
-  }
-  if (missingProfile.length > 0) {
-    return {
-      status: "incomplete",
-      message: "Faltam dados para identificar o cenário fiscal.",
-      missing: missingProfile
-    };
-  }
-
   if (!Number.isFinite(grossSale) || grossSale < 0) {
     return {
       status: "invalid",
@@ -141,16 +126,36 @@ function calculateSale({ grossSale, profile, rules, date }) {
     };
   }
 
-  const applicable = (Array.isArray(rules) ? rules : []).filter((rule) =>
+  const candidates = (Array.isArray(rules) ? rules : []).filter((rule) =>
     validateRule(rule).length === 0 &&
-    isInForce(rule, date) &&
-    matchesScope(rule, profile)
+    isInForce(rule, date)
   );
 
-  if (applicable.length === 0) {
+  if (candidates.length === 0) {
     return {
       status: "unavailable",
       message: "Não há regra publicada e validada para este cenário. Não foi calculada uma alíquota.",
+      missing: ["regra fiscal aprovada para o escopo e a data informados"]
+    };
+  }
+
+  const applicable = candidates.filter((rule) => matchesScope(rule, profile || {}));
+  if (applicable.length === 0) {
+    const missingProfile = [...new Set(candidates.flatMap((rule) =>
+      REQUIRED_SCOPE_FIELDS.filter((field) =>
+        rule.scope[field] !== "ANY" && !isNonEmptyString(profile?.[field])
+      )
+    ))];
+    if (missingProfile.length > 0) {
+      return {
+        status: "incomplete",
+        message: "Faltam dados do perfil exigidos pelas regras disponíveis.",
+        missing: missingProfile
+      };
+    }
+    return {
+      status: "unavailable",
+      message: "As regras publicadas não correspondem ao escopo informado.",
       missing: ["regra fiscal aprovada para o escopo e a data informados"]
     };
   }
