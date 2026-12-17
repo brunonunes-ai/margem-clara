@@ -15,6 +15,22 @@ const SUPPORTED_CALCULATION = {
   base: "gross_sale"
 };
 
+const SIMPLE_COMMERCE_ANNEX_I = [
+  { maximumRevenue: 180000, nominalRate: 4, deduction: 0 },
+  { maximumRevenue: 360000, nominalRate: 7.3, deduction: 5940 },
+  { maximumRevenue: 720000, nominalRate: 9.5, deduction: 13860 },
+  { maximumRevenue: 1800000, nominalRate: 10.7, deduction: 22500 },
+  { maximumRevenue: 3600000, nominalRate: 14.3, deduction: 87300 }
+];
+
+const SIMPLE_COMMERCE_SOURCE = {
+  url: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+  title: "Lei Complementar nº 123/2006",
+  legalReference: "Lei Complementar nº 123/2006, art. 18 e Anexo I",
+  effectiveFrom: "2018-01-01",
+  effectiveTo: "2026-12-31"
+};
+
 function isNonEmptyString(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
@@ -96,6 +112,105 @@ function publishRule(rule) {
     return { published: false, errors };
   }
   return { published: true, rule: candidate };
+}
+
+function calculateSimpleCommerce({
+  grossSale,
+  revenue12m,
+  ordinarySaleConfirmed,
+  date,
+  regime,
+  itemKind,
+  companyRegimeConfirmed,
+  activityCode
+}) {
+  if (!Number.isFinite(grossSale) || grossSale < 0) {
+    return {
+      status: "invalid",
+      message: "O valor da venda precisa ser um número igual ou maior que zero."
+    };
+  }
+
+  if (!isNonEmptyString(date) || !isISODate(date)) {
+    return {
+      status: "incomplete",
+      message: "Informe uma data válida para selecionar a tabela do Simples Nacional."
+    };
+  }
+
+  if (date < SIMPLE_COMMERCE_SOURCE.effectiveFrom || date > SIMPLE_COMMERCE_SOURCE.effectiveTo) {
+    return {
+      status: "unavailable",
+      message: "A tabela do Anexo I publicada aqui só cobre operações de 2018 a 2026."
+    };
+  }
+
+  if (regime !== "simples-nacional" || itemKind !== "product") {
+    return {
+      status: "unavailable",
+      message: "Esta etapa cobre somente venda de produtos por empresa do Simples Nacional."
+    };
+  }
+
+  if (companyRegimeConfirmed !== true || !isNonEmptyString(activityCode)) {
+    return {
+      status: "incomplete",
+      message: "Consulte o CNPJ para confirmar o Simples Nacional e preencher o CNAE principal.",
+      missing: ["confirmação do regime pelo CNPJ", "CNAE"]
+    };
+  }
+
+  if (!Number.isFinite(revenue12m) || revenue12m <= 0) {
+    return {
+      status: "incomplete",
+      message: "Informe a receita bruta acumulada nos 12 meses anteriores (RBT12), conforme o PGDAS-D.",
+      missing: ["RBT12"]
+    };
+  }
+
+  if (revenue12m > SIMPLE_COMMERCE_ANNEX_I[4].maximumRevenue) {
+    return {
+      status: "unavailable",
+      message: "A RBT12 ultrapassa R$ 3.600.000; o sublimite de ICMS pode exigir recolhimento fora do DAS."
+    };
+  }
+
+  if (ordinarySaleConfirmed !== true) {
+    return {
+      status: "incomplete",
+      message: "Confirme que esta venda não está sujeita a ST, tributação monofásica ou antecipação com encerramento.",
+      missing: ["confirmação de venda sem ST/monofásico"]
+    };
+  }
+
+  const bracket = SIMPLE_COMMERCE_ANNEX_I.find((row) => revenue12m <= row.maximumRevenue);
+  const ratePercent = bracket.nominalRate - bracket.deduction / revenue12m * 100;
+  const amount = Math.round((grossSale * ratePercent / 100 + Number.EPSILON) * 100) / 100;
+
+  return {
+    status: "calculated",
+    basis: grossSale,
+    ratePercent,
+    amount,
+    method: "simple-national-annex-i",
+    bracket: {
+      maximumRevenue: bracket.maximumRevenue,
+      nominalRatePercent: bracket.nominalRate,
+      deduction: bracket.deduction
+    },
+    components: [{
+      tax: "DAS Simples Nacional — Anexo I",
+      ruleId: "lc-123-2006-annex-i",
+      version: "LC 123/2006, Anexo I",
+      ratePercent,
+      amount,
+      source: SIMPLE_COMMERCE_SOURCE.url,
+      legalReference: SIMPLE_COMMERCE_SOURCE.legalReference,
+      effectiveFrom: SIMPLE_COMMERCE_SOURCE.effectiveFrom,
+      effectiveTo: SIMPLE_COMMERCE_SOURCE.effectiveTo
+    }],
+    disclaimer: "Valor proporcional estimado para esta venda com a alíquota efetiva do Anexo I; não substitui a apuração mensal no PGDAS-D. Exclusões e exceções não estão cobertas."
+  };
 }
 
 function isInForce(rule, date) {
@@ -221,6 +336,7 @@ function comparePeriods({ grossSale, profile, currentRules, futureRules, current
 
 const taxEngine = {
   calculateSale,
+  calculateSimpleCommerce,
   comparePeriods,
   publishRule,
   validateRule

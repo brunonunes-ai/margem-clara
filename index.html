@@ -164,7 +164,7 @@
     <div class="eyebrow">Simulador de preço e tributos</div>
     <h1>Preço certo. Decisão clara.</h1>
     <p class="intro">Descubra quanto sobra em cada venda — compare consumidor final e revenda com os custos e premissas da sua empresa.</p>
-    <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Consulta orientativa, não é apuração fiscal.</strong> O backend compara apenas regras com fonte e revisão aprovadas. Sem regra validada para a venda, a carga tributária e o lucro líquido não são calculados.</span></div>
+    <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Consulta orientativa, não é apuração fiscal.</strong> Para comércio no Simples, a etapa inicial aplica a tabela legal do Anexo I somente a vendas comuns confirmadas. Outros cenários dependem de regras publicadas e revisadas; valores de tributos e margem líquida ficam bloqueados quando faltam dados ou regras.</span></div>
 
     <div class="layout">
       <section class="card form-card" aria-labelledby="form-title">
@@ -223,8 +223,9 @@
             <input id="destination-state" maxlength="2" placeholder="Ex.: RJ" autocomplete="off">
           </div>
           <div class="field">
-            <label for="revenue-12m">Faturamento bruto (últimos 12 meses)</label>
+            <label for="revenue-12m">RBT12 (12 meses anteriores)</label>
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="revenue-12m" type="number" min="0" step="0.01" placeholder="Informe o valor"></div>
+            <p class="hint">Use a receita bruta acumulada informada no PGDAS-D. Para empresa em início de atividade, esta etapa ainda não anualiza a receita.</p>
           </div>
           <div class="field">
             <label for="payroll-12m">Folha de pagamento (12 meses)</label>
@@ -236,6 +237,14 @@
           </div>
           <div class="field full">
             <p class="hint">Esses dados ajudam a formar o perfil fiscal. CNAE e CNPJ, sozinhos, não determinam a alíquota efetiva; o motor precisará também de regras tributárias validadas e informações da operação.</p>
+          </div>
+          <div class="field full">
+            <label class="split-control" for="ordinary-sale-confirmed">
+              <input id="ordinary-sale-confirmed" type="checkbox">
+              <span>Confirmei que esta venda não está sujeita a ICMS-ST, tributação monofásica ou antecipação com encerramento.
+                <small>Confira o tratamento fiscal do produto (NCM e operação) com seu contador. Sem a confirmação, o cálculo fica bloqueado.</small>
+              </span>
+            </label>
           </div>
 
           <div class="subsection">Taxas de venda</div>
@@ -311,7 +320,7 @@
           <div class="break-row"><span>Preço de venda</span><strong id="break-price">R$ 50,00</strong></div>
           <div class="break-row"><span id="direct-cost-line">Custo de compra</span><strong id="break-cost">− R$ 20,00</strong></div>
           <div class="break-row"><span>Outros custos</span><strong id="break-extra">− R$ 3,00</strong></div>
-          <div class="break-row"><span>Tributos estimados atuais</span><strong id="break-tax">Aguardando regra</strong></div>
+          <div class="break-row"><span>DAS do Simples (parcela desta venda)</span><strong id="break-tax">Aguardando regra</strong></div>
           <div class="break-row"><span>Tributos estimados em 2027</span><strong id="break-tax-2027">Aguardando regra</strong></div>
           <div class="break-row"><span>Taxa da maquininha</span><strong id="break-machine">− R$ 1,25</strong></div>
           <div class="break-row" id="ecommerce-fee-row" hidden><span>Taxa do e-commerce</span><strong id="break-ecommerce">− R$ 6,60</strong></div>
@@ -363,7 +372,7 @@
   <script>
     (() => {
       const $ = (id) => document.getElementById(id);
-      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "tax-regime", "company-state", "destination-state", "cnae", "tax-code", "revenue-12m", "payroll-12m"].map($);
+      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "tax-regime", "company-state", "destination-state", "cnae", "tax-code", "revenue-12m", "payroll-12m", "ordinary-sale-confirmed"].map($);
       const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
       let kind = "product";
       let selectedScenario = "consumer";
@@ -374,9 +383,11 @@
       let cnpjLookupTimer = null;
       let cnpjLookupController = null;
       let cnpjLookupRequestId = 0;
+      let companyRegimeConfirmed = false;
       const value = (id) => Math.max(0, Number($(id).value) || 0);
       const fmt = (amount) => money.format(Number.isFinite(amount) ? amount : 0);
       const pct = (amount) => `${(Number.isFinite(amount) ? amount : 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+      const taxPct = (amount) => `${(Number.isFinite(amount) ? amount : 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}%`;
 
       function calculateBeforeTax(price, channel) {
         const cost = value("direct-cost");
@@ -419,6 +430,28 @@
       }
 
       function updateEngineStatus(grossSale) {
+        if ($("tax-regime").value === "simples-nacional" && kind === "product") {
+          const current = CalculadoraReformaTributariaTaxEngine.calculateSimpleCommerce({
+            grossSale,
+            revenue12m: Number($("revenue-12m").value),
+            ordinarySaleConfirmed: $("ordinary-sale-confirmed").checked,
+            date: new Date().toISOString().slice(0, 10),
+            regime: $("tax-regime").value,
+            itemKind: kind,
+            companyRegimeConfirmed,
+            activityCode: $("cnae").value.trim()
+          });
+          renderComparison({
+            status: "unavailable",
+            current,
+            future: {
+              status: "unavailable",
+              message: "A comparação da Reforma em 2027 para o Simples ainda não foi validada para este cenário."
+            },
+            message: "A comparação exige regras validadas para os dois períodos."
+          });
+          return;
+        }
         if (!backendConnected) {
           if (staticRules.length > 0) {
             const profile = {
@@ -484,7 +517,7 @@
         const result = comparison.current;
         const selectedFinancials = calculateBeforeTax(value(`${selectedScenarioName()}-price`), selectedScenario);
         const taxText = (taxResult) => taxResult?.status === "calculated"
-          ? `${fmt(taxResult.amount)} (${pct(taxResult.ratePercent)})`
+          ? `${fmt(taxResult.amount)} (${taxPct(taxResult.ratePercent)})`
           : "Indisponível";
         $("break-tax").textContent = taxText(comparison.current);
         $("break-tax-2027").textContent = taxText(comparison.future);
@@ -510,14 +543,16 @@
         }
         const describeSources = (components) => components.map((component) => {
           const endDate = component.effectiveTo ? ` a ${component.effectiveTo}` : " em diante";
-          return `${component.legalReference} · v${component.version} · vigência ${component.effectiveFrom}${endDate} · consultada ${component.sourceRetrievedAt} · ${component.source}`;
+          const version = component.version ? ` · v${component.version}` : "";
+          const retrieved = component.sourceRetrievedAt ? ` · consultada ${component.sourceRetrievedAt}` : "";
+          return `${component.legalReference}${version} · vigência ${component.effectiveFrom}${endDate}${retrieved} · ${component.source}`;
         }).join(" | ");
         if (result.status === "incomplete") {
-          $("engine-status").textContent = `Motor próprio: faltam requisitos do perfil fiscal (${result.missing.join(", ")}).`;
-          $("current-rate-summary").textContent = "Perfil incompleto";
-          $("future-rate-summary").textContent = "Perfil incompleto";
-          $("current-source-summary").textContent = "Complete os dados da empresa e da operação";
-          $("future-source-summary").textContent = "Complete os dados da empresa e da operação";
+          $("engine-status").textContent = result.message || `Motor próprio: faltam requisitos do perfil fiscal (${result.missing?.join(", ") || "dados"}).`;
+          $("current-rate-summary").textContent = "Não calculada";
+          $("future-rate-summary").textContent = "Não calculada";
+          $("current-source-summary").textContent = "Complete os dados e confirme a operação";
+          $("future-source-summary").textContent = "Sem regra validada para 2027";
           $("impact-current").textContent = "Não calculado";
           $("impact-2027").textContent = "Não calculado";
           $("insight").textContent = "Preencha os dados fiscais para consultar as regras dos dois períodos.";
@@ -525,9 +560,11 @@
           $("cash-label").textContent = "Repasse após Split Payment · aguardando regras";
           $("cash-received").textContent = "Não calculado";
         } else if (comparison.status === "unavailable") {
-          $("engine-status").textContent = "Motor próprio: consultaria as regras atuais e as de 2027 para este perfil, mas as bases oficiais aprovadas ainda não estão conectadas. Não foi calculada alíquota.";
-          $("current-rate-summary").textContent = result.status === "calculated" ? pct(result.ratePercent) : "Não calculada";
-          $("future-rate-summary").textContent = comparison.future.status === "calculated" ? pct(comparison.future.ratePercent) : "Não calculada";
+          $("engine-status").textContent = result.method === "simple-national-annex-i"
+            ? `${result.disclaimer} A projeção para 2027 permanece bloqueada.`
+            : result.message || "Não há regra aprovada para este regime e cenário. Não foi calculada alíquota.";
+          $("current-rate-summary").textContent = result.status === "calculated" ? taxPct(result.ratePercent) : "Não calculada";
+          $("future-rate-summary").textContent = comparison.future.status === "calculated" ? taxPct(comparison.future.ratePercent) : "Não calculada";
           $("impact-current").textContent = result.status === "calculated" ? fmt(result.amount) : "Não calculado";
           $("impact-2027").textContent = comparison.future.status === "calculated" ? fmt(comparison.future.amount) : "Não calculado";
           $("insight").textContent = "A comparação só será mostrada quando houver regras aprovadas e vigentes para os dois períodos.";
@@ -643,6 +680,7 @@
             : "";
           $("company-state").value = company.state;
           $("tax-regime").value = company.taxRegime;
+          companyRegimeConfirmed = company.taxRegime === "simples-nacional";
           const regimeMessage = company.taxRegime
             ? `Regime identificado: ${company.taxRegime === "mei" ? "MEI" : "Simples Nacional"}.`
             : "A base não confirmou MEI ou Simples Nacional; selecione o regime com seu contador.";
@@ -669,6 +707,7 @@
         $("cnae-description").textContent = "";
         $("company-state").value = "";
         $("tax-regime").value = "";
+        companyRegimeConfirmed = false;
         if (!cnpj) {
           $("cnpj-lookup-status").textContent = "";
           $("company-name").textContent = "";
@@ -730,6 +769,7 @@
         setKind("product");
         $("cnpj").value = "";
         $("tax-regime").value = "";
+        companyRegimeConfirmed = false;
         $("company-state").value = "";
         $("cnae").value = "";
         $("cnpj-lookup-status").textContent = "";

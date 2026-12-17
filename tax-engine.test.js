@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { calculateSale, comparePeriods, publishRule } = require("./tax-engine");
+const { calculateSale, calculateSimpleCommerce, comparePeriods, publishRule } = require("./tax-engine");
 
 const today = "2026-12-16";
 const profile = {
@@ -163,4 +163,111 @@ test("public catalog has no published rates until validated rules are added", ()
   const catalog = require("./tax-rules.json");
   assert.equal(catalog.status, "no-approved-rules");
   assert.deepEqual(catalog.rules, []);
+});
+
+test("calculates Simples Nacional Anexo I effective rate from RBT12", () => {
+  const result = calculateSimpleCommerce({
+    grossSale: 40000,
+    revenue12m: 420000,
+    ordinarySaleConfirmed: true,
+    date: "2026-12-16",
+    regime: "simples-nacional",
+    itemKind: "product",
+    companyRegimeConfirmed: true,
+    activityCode: "4781400"
+  });
+  assert.equal(result.status, "calculated");
+  assert.ok(Math.abs(result.ratePercent - 6.2) < 1e-12);
+  assert.equal(result.amount, 2480);
+  assert.equal(result.method, "simple-national-annex-i");
+  assert.match(result.components[0].legalReference, /123\/2006/);
+});
+
+test("uses the first Anexo I bracket when RBT12 is within R$ 180,000", () => {
+  const result = calculateSimpleCommerce({
+    grossSale: 1000,
+    revenue12m: 120000,
+    ordinarySaleConfirmed: true,
+    date: "2026-12-16",
+    regime: "simples-nacional",
+    itemKind: "product",
+    companyRegimeConfirmed: true,
+    activityCode: "4781400"
+  });
+  assert.equal(result.ratePercent, 4);
+  assert.equal(result.amount, 40);
+});
+
+test("does not calculate when RBT12 is missing or special tax treatment is unconfirmed", () => {
+  const missingRevenue = calculateSimpleCommerce({
+    grossSale: 100,
+    ordinarySaleConfirmed: true,
+    date: "2026-12-16",
+    regime: "simples-nacional",
+    itemKind: "product",
+    companyRegimeConfirmed: true,
+    activityCode: "4781400"
+  });
+  const unconfirmedTreatment = calculateSimpleCommerce({
+    grossSale: 100,
+    revenue12m: 120000,
+    ordinarySaleConfirmed: false,
+    date: "2026-12-16",
+    regime: "simples-nacional",
+    itemKind: "product",
+    companyRegimeConfirmed: true,
+    activityCode: "4781400"
+  });
+  assert.equal(missingRevenue.status, "incomplete");
+  assert.equal(unconfirmedTreatment.status, "incomplete");
+});
+
+test("blocks unsupported Anexo I cases rather than extrapolating its rates", () => {
+  const aboveSublimit = calculateSimpleCommerce({
+    grossSale: 100,
+    revenue12m: 3600000.01,
+    ordinarySaleConfirmed: true,
+    date: "2026-12-16",
+    regime: "simples-nacional",
+    itemKind: "product",
+    companyRegimeConfirmed: true,
+    activityCode: "4781400"
+  });
+  const futureDate = calculateSimpleCommerce({
+    grossSale: 100,
+    revenue12m: 120000,
+    ordinarySaleConfirmed: true,
+    date: "2027-01-01",
+    regime: "simples-nacional",
+    itemKind: "product",
+    companyRegimeConfirmed: true,
+    activityCode: "4781400"
+  });
+  assert.equal(aboveSublimit.status, "unavailable");
+  assert.equal(futureDate.status, "unavailable");
+});
+
+test("requires CNPJ-confirmed Simples status and product scope", () => {
+  const unconfirmed = calculateSimpleCommerce({
+    grossSale: 100,
+    revenue12m: 120000,
+    ordinarySaleConfirmed: true,
+    date: "2026-12-16",
+    regime: "simples-nacional",
+    itemKind: "product",
+    companyRegimeConfirmed: false,
+    activityCode: "4781400"
+  });
+  const service = calculateSimpleCommerce({
+    grossSale: 100,
+    revenue12m: 120000,
+    ordinarySaleConfirmed: true,
+    date: "2026-12-16",
+    regime: "simples-nacional",
+    itemKind: "service",
+    companyRegimeConfirmed: true,
+    activityCode: "4781400"
+  });
+  assert.equal(unconfirmed.status, "incomplete");
+  assert.equal(service.status, "unavailable");
 });
