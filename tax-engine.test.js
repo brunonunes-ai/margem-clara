@@ -159,17 +159,8 @@ test("does not claim a period comparison when either rule base is missing", () =
   assert.equal(result.status, "unavailable");
 });
 
-test("compares provisional public CBS and IBS rates for 2026 and 2027", () => {
+test("public catalog has no published rates until validated rules are added", () => {
   const catalog = require("./tax-rules.json");
-  const result = comparePeriods({
-    grossSale: 100,
-    profile,
-    currentRules: catalog.rules,
-    futureRules: catalog.rules,
-    currentDate: "2026-12-17",
-    futureDate: "2027-01-01"
-  });
-  assert.equal(result.status, "compared");
-  assert.equal(result.current.ratePercent, 1);
-  assert.equal(result.future.ratePercent, 0.9);
+  assert.equal(catalog.status, "no-approved-rules");
+  assert.deepEqual(catalog.rules, []);
 });

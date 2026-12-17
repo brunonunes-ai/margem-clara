@@ -443,7 +443,7 @@
             });
             renderComparison(comparison);
           } else {
-            $("engine-status").textContent = "Backend indisponível e nenhuma base pública carregada.";
+            showNoTaxRules();
           }
           return;
         }
@@ -554,6 +554,23 @@
 
       }
 
+      function showNoTaxRules() {
+        $("engine-status").textContent = staticRulesWarning ||
+          "Não há regras fiscais validadas para calcular os tributos desta venda.";
+        $("current-rate-summary").textContent = "Sem regra disponível";
+        $("future-rate-summary").textContent = "Sem regra disponível";
+        $("current-source-summary").textContent = "Base fiscal ainda não cadastrada";
+        $("future-source-summary").textContent = "Base fiscal ainda não cadastrada";
+        $("impact-current").textContent = "Não calculado";
+        $("impact-2027").textContent = "Não calculado";
+        $("break-tax").textContent = "Não calculado";
+        $("break-tax-2027").textContent = "Não calculado";
+        $("break-profit").textContent = "Não calculado";
+        $("break-net-margin").textContent = "Não calculada";
+        $("break-profit-2027").textContent = "Não calculado";
+        $("break-net-margin-2027").textContent = "Não calculada";
+      }
+
       function selectedScenarioName() {
         return { consumer: "consumer", reseller: "reseller", ecommerce: "ecommerce" }[selectedScenario];
       }
@@ -597,7 +614,7 @@
               sources: data.sources || []
             }, false);
             if (publishedRules.length === 0) {
-              $("engine-status").textContent = "Base pública carregada · nenhuma regra fiscal aprovada. Nenhuma alíquota é calculada.";
+              showNoTaxRules();
             }
           }).catch(() => {
             backendConnected = false;
