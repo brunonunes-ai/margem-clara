@@ -90,6 +90,10 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.equal(scriptResponse.status, 200);
     assert.match(await scriptResponse.text(), /lookupCnpj/);
 
+    const historyResponse = await fetch(`${baseUrl}/premise-history.js`);
+    assert.equal(historyResponse.status, 200);
+    assert.match(await historyResponse.text(), /PremiseHistory/);
+
     const rulesResponse = await fetch(`${baseUrl}/tax-rules.json`);
     assert.equal(rulesResponse.status, 200);
     const rules = await rulesResponse.json();

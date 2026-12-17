@@ -68,6 +68,8 @@
     .subsection { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; margin-top: 6px; color: #738077; font-size: 11px; font-weight: 750; letter-spacing: .9px; text-transform: uppercase; }
     .subsection:after { height: 1px; flex: 1; background: var(--line); content: ""; }
     .hint { margin: 7px 0 0; color: #8a938c; font-size: 11px; }
+    .history-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .history-actions button { padding: 9px 12px; color: var(--green); background: var(--green-soft); border: 1px solid #d5e7db; border-radius: 9px; font-size: 12px; font-weight: 650; }
     .result-card { padding: 23px; }
     .result-title { display: flex; justify-content: space-between; align-items: start; margin-bottom: 18px; }
     .result-title h2 { margin: 3px 0 0; font-size: 19px; letter-spacing: -.6px; }
@@ -199,6 +201,10 @@
             <p class="hint" id="cnpj-lookup-status" role="status" aria-live="polite"></p>
             <p id="company-name" style="margin: 8px 0 0; color: var(--green); font-size: 13px; font-weight: 750; white-space: pre-line;"></p>
           </div>
+          <div class="field full">
+            <label for="company-label">Nome da empresa</label>
+            <input id="company-label" autocomplete="organization" placeholder="Preenchido pela consulta ou informe manualmente">
+          </div>
           <div class="field">
             <label for="tax-regime">Regime tributário</label>
             <select id="tax-regime">
@@ -260,6 +266,19 @@
           <div class="field full">
             <label for="ecommerce-price">Loja virtual / marketplace</label>
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="ecommerce-price" type="number" min="0" step="0.01" value="55"></div>
+          </div>
+          <div class="subsection">Versões das premissas</div>
+          <div class="field full">
+            <p class="hint">Salve uma versão após preencher os dados. CNPJ, nome, valores e demais premissas ficam somente neste navegador e dispositivo; podem ser apagados ao limpar os dados do navegador. Não use em dispositivos compartilhados.</p>
+            <label for="saved-versions">Versões salvas</label>
+            <select id="saved-versions"><option value="">Nenhuma versão salva</option></select>
+            <div class="history-actions">
+              <button type="button" id="save-version">Salvar versão</button>
+              <button type="button" id="restore-version">Restaurar selecionada</button>
+              <button type="button" id="delete-version">Excluir selecionada</button>
+            </div>
+            <p class="hint" id="history-status" role="status" aria-live="polite"></p>
+            <p class="hint">A versão registra qual base fiscal estava carregada, mas ao restaurar usa as regras atuais; não recupera regras antigas nem garante o mesmo resultado.</p>
           </div>
         </div>
       </section>
@@ -360,10 +379,11 @@
   </main>
   <script src="cnpj-lookup.js"></script>
   <script src="tax-engine.js"></script>
+  <script src="premise-history.js"></script>
   <script>
     (() => {
       const $ = (id) => document.getElementById(id);
-      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "tax-regime", "company-state", "destination-state", "cnae", "tax-code", "revenue-12m", "payroll-12m"].map($);
+      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "company-label", "tax-regime", "company-state", "destination-state", "cnae", "tax-code", "revenue-12m", "payroll-12m"].map($);
       const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
       let kind = "product";
       let selectedScenario = "consumer";
@@ -374,6 +394,7 @@
       let cnpjLookupTimer = null;
       let cnpjLookupController = null;
       let cnpjLookupRequestId = 0;
+      let fiscalDatasetVersion = "não carregada";
       const value = (id) => Math.max(0, Number($(id).value) || 0);
       const fmt = (amount) => money.format(Number.isFinite(amount) ? amount : 0);
       const pct = (amount) => `${(Number.isFinite(amount) ? amount : 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
@@ -576,6 +597,7 @@
       }
 
       function applyTaxData(data, useBackend = true) {
+        fiscalDatasetVersion = typeof data.datasetVersion === "string" ? data.datasetVersion : "não informada";
         const statusIds = {
           "fazenda-reforma-tributaria-regulamentacao": "source-fazenda-status",
           "receita-reforma-tributaria-consumo": "source-receita-status",
@@ -609,6 +631,7 @@
             staticRulesWarning = data.warning || "";
             applyTaxData({
               rules: publishedRules,
+              datasetVersion: data.datasetVersion,
               aiConfigured: false,
               pendingProposals: 0,
               sources: data.sources || []
@@ -637,6 +660,7 @@
           if (companyNameLines.length === 0 && company.companyName) companyNameLines.push(`Empresa: ${company.companyName}`);
           $("company-name").textContent = companyNameLines.join("\n");
           $("company-name").title = "";
+          $("company-label").value = company.companyName;
           $("cnae").value = company.cnae;
           $("cnae-description").textContent = company.cnaeDescription
             ? `Atividade principal: ${company.cnaeDescription}`
@@ -665,6 +689,7 @@
         if (cnpjLookupController) cnpjLookupController.abort();
         $("company-name").textContent = "";
         $("company-name").title = "";
+        $("company-label").value = "";
         $("cnae").value = "";
         $("cnae-description").textContent = "";
         $("company-state").value = "";
@@ -707,6 +732,97 @@
         render();
       }
 
+      function showHistory(versions) {
+        const select = $("saved-versions");
+        select.replaceChildren();
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = versions.length ? "Selecione uma versão" : "Nenhuma versão salva";
+        select.appendChild(placeholder);
+        versions.forEach((version) => {
+          const option = document.createElement("option");
+          option.value = version.id;
+          const date = new Date(version.savedAt);
+          const dateLabel = Number.isNaN(date.valueOf()) ? version.savedAt : date.toLocaleString("pt-BR");
+          option.textContent = `${dateLabel} · ${version.values["company-label"] || "Empresa não informada"} · base ${version.datasetVersion || "não informada"}`;
+          select.appendChild(option);
+        });
+      }
+
+      function selectedVersion(versions) {
+        const selected = $("saved-versions").value;
+        const version = versions.find((candidate) => candidate.id === selected);
+        if (!selected || !version) {
+          throw new Error("Selecione uma versão salva.");
+        }
+        return version;
+      }
+
+      function reportHistoryError(error) {
+        $("history-status").textContent = `Não foi possível acessar o histórico: ${error.message}. Confira as permissões e o espaço do navegador.`;
+      }
+
+      $("save-version").addEventListener("click", () => {
+        try {
+          const values = Object.fromEntries(inputs.map((input) => [input.id, input.value]));
+          const version = {
+            id: crypto.randomUUID(),
+            savedAt: new Date().toISOString(),
+            datasetVersion: fiscalDatasetVersion,
+            kind,
+            selectedScenario,
+            values,
+            companyName: $("company-name").textContent,
+            cnaeDescription: $("cnae-description").textContent
+          };
+          const versions = PremiseHistory.save(window.localStorage, version);
+          showHistory(versions);
+          $("saved-versions").value = version.id;
+          $("history-status").textContent = "Versão salva neste navegador.";
+        } catch (error) {
+          reportHistoryError(error);
+        }
+      });
+
+      $("restore-version").addEventListener("click", () => {
+        try {
+          const version = selectedVersion(PremiseHistory.read(window.localStorage));
+          cnpjLookupRequestId += 1;
+          simulationRequestId += 1;
+          window.clearTimeout(cnpjLookupTimer);
+          if (cnpjLookupController) cnpjLookupController.abort();
+          setKind(version.kind === "service" ? "service" : "product");
+          inputs.forEach((input) => {
+            input.value = typeof version.values[input.id] === "string" ? version.values[input.id] : "";
+          });
+          $("company-name").textContent = typeof version.companyName === "string" ? version.companyName : "";
+          $("cnae-description").textContent = typeof version.cnaeDescription === "string" ? version.cnaeDescription : "";
+          $("cnpj-lookup-status").textContent = "Dados restaurados de uma versão salva. Consulte o CNPJ novamente para atualizar o cadastro.";
+          selectedScenario = ["consumer", "reseller", "ecommerce"].includes(version.selectedScenario) ? version.selectedScenario : "consumer";
+          $("history-status").textContent = `Versão restaurada. Base fiscal ao salvar: ${version.datasetVersion || "não informada"}; base atual: ${fiscalDatasetVersion}. Os tributos usam somente regras atuais.`;
+          render();
+        } catch (error) {
+          reportHistoryError(error);
+        }
+      });
+
+      $("delete-version").addEventListener("click", () => {
+        try {
+          const version = selectedVersion(PremiseHistory.read(window.localStorage));
+          if (!window.confirm("Excluir esta versão salva neste navegador?")) return;
+          showHistory(PremiseHistory.remove(window.localStorage, version.id));
+          $("history-status").textContent = "Versão excluída deste navegador.";
+        } catch (error) {
+          reportHistoryError(error);
+        }
+      });
+
+      try {
+        showHistory(PremiseHistory.read(window.localStorage));
+      } catch (error) {
+        reportHistoryError(error);
+      }
+
       inputs.forEach((input) => input.addEventListener("input", render));
       $("cnpj").addEventListener("input", handleCnpjInput);
       $("split-payment").addEventListener("change", render);
@@ -727,9 +843,14 @@
       window.setInterval(refreshTaxData, 60000);
       $("reset-link").addEventListener("click", (event) => {
         event.preventDefault();
+        cnpjLookupRequestId += 1;
+        simulationRequestId += 1;
+        window.clearTimeout(cnpjLookupTimer);
+        if (cnpjLookupController) cnpjLookupController.abort();
         setKind("product");
         $("cnpj").value = "";
         $("tax-regime").value = "";
+        $("company-label").value = "";
         $("company-state").value = "";
         $("cnae").value = "";
         $("cnpj-lookup-status").textContent = "";

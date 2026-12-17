@@ -549,6 +549,7 @@ function createTaxBackend(options = {}) {
       ["/margem-clara.html", ["index.html", "text/html; charset=utf-8"]],
       ["/tax-engine.js", ["tax-engine.js", "text/javascript; charset=utf-8"]],
       ["/cnpj-lookup.js", ["cnpj-lookup.js", "text/javascript; charset=utf-8"]],
+      ["/premise-history.js", ["premise-history.js", "text/javascript; charset=utf-8"]],
       ["/tax-rules.json", ["tax-rules.json", "application/json; charset=utf-8"]]
     ]);
     if (request.method === "GET" && staticFiles.has(url.pathname)) {
