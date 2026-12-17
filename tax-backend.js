@@ -136,7 +136,7 @@ function parseAiJson(content) {
   return value;
 }
 
-function initialState(sourceCatalog) {
+function initialState(sourceCatalog, publishedRules = []) {
   return {
     datasetVersion: "0.1.0",
     sources: sourceCatalog.map((source) => ({
@@ -149,7 +149,7 @@ function initialState(sourceCatalog) {
     })),
     documents: [],
     proposals: [],
-    rules: []
+    rules: publishedRules
   };
 }
 
@@ -201,6 +201,7 @@ function validateRuleCases(rule, testCases) {
 function createTaxBackend(options = {}) {
   const dataDirectory = options.dataDirectory || path.join(__dirname, "data");
   const sourceCatalog = options.sourceCatalog || require("./tax-rules.json").sources;
+  const publishedRules = Array.isArray(options.publishedRules) ? options.publishedRules : [];
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const pdfExtractor = options.pdfExtractor;
   const aiConfig = options.aiConfig || {};
@@ -223,7 +224,7 @@ function createTaxBackend(options = {}) {
       state = JSON.parse(await fs.readFile(statePath, "utf8"));
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
-      state = initialState(sourceCatalog);
+      state = initialState(sourceCatalog, publishedRules);
       await saveState();
     }
     state.sources = sourceCatalog.map((configured) => {

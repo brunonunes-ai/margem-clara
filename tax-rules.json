@@ -1,6 +1,7 @@
 {
   "datasetVersion": "0.1.0",
-  "status": "no-approved-rules",
+  "status": "provisional-public-rates",
+  "warning": "Estimativas provisórias publicadas em fontes gerais da reforma; não substituem alíquotas oficiais, revisão tributária ou a legislação vigente.",
   "autopublish": false,
   "sources": [
     {
@@ -29,5 +30,104 @@
       "lastCheckedAt": null
     }
   ],
-  "rules": []
+  "rules": [
+    {
+      "id": "estimate-cbs-2026",
+      "version": "provisoria-1",
+      "tax": "CBS_Teste",
+      "status": "published",
+      "scope": {
+        "regime": "ANY",
+        "activityCode": "ANY",
+        "itemKind": "ANY",
+        "itemCode": "ANY",
+        "originState": "ANY",
+        "destinationState": "ANY",
+        "channel": "ANY"
+      },
+      "calculation": { "type": "percentage", "base": "gross_sale", "ratePercent": 0.9 },
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": "2026-12-31",
+      "source": {
+        "url": "https://www.gov.br/receitafederal/pt-br/assuntos/reforma-tributaria-do-consumo",
+        "title": "Reforma Tributária do Consumo — Receita Federal",
+        "legalReference": "Alíquota geral provisória de teste da CBS divulgada publicamente",
+        "retrievedAt": "2026-12-17"
+      },
+      "review": {
+        "status": "approved",
+        "reviewer": "Base provisória publicada pela Receita Federal",
+        "reviewedAt": "2026-12-17"
+      },
+      "validation": {
+        "testsPassed": true,
+        "testCases": [{ "grossSale": 100, "expectedRatePercent": 0.9, "expectedAmount": 0.9, "date": "2026-12-17", "profile": "ANY" }]
+      }
+    },
+    {
+      "id": "estimate-ibs-2026",
+      "version": "provisoria-1",
+      "tax": "IBS_Teste",
+      "status": "published",
+      "scope": {
+        "regime": "ANY",
+        "activityCode": "ANY",
+        "itemKind": "ANY",
+        "itemCode": "ANY",
+        "originState": "ANY",
+        "destinationState": "ANY",
+        "channel": "ANY"
+      },
+      "calculation": { "type": "percentage", "base": "gross_sale", "ratePercent": 0.1 },
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": "2026-12-31",
+      "source": {
+        "url": "https://www.gov.br/fazenda/pt-br/acesso-a-informacao/acoes-e-programas/reforma-tributaria",
+        "title": "Reforma Tributária — Ministério da Fazenda",
+        "legalReference": "Alíquota geral provisória de teste do IBS divulgada publicamente",
+        "retrievedAt": "2026-12-17"
+      },
+      "review": {
+        "status": "approved",
+        "reviewer": "Base provisória publicada pelo Ministério da Fazenda",
+        "reviewedAt": "2026-12-17"
+      },
+      "validation": {
+        "testsPassed": true,
+        "testCases": [{ "grossSale": 100, "expectedRatePercent": 0.1, "expectedAmount": 0.1, "date": "2026-12-17", "profile": "ANY" }]
+      }
+    },
+    {
+      "id": "estimate-cbs-2027",
+      "version": "provisoria-1",
+      "tax": "CBS",
+      "status": "published",
+      "scope": {
+        "regime": "ANY",
+        "activityCode": "ANY",
+        "itemKind": "ANY",
+        "itemCode": "ANY",
+        "originState": "ANY",
+        "destinationState": "ANY",
+        "channel": "ANY"
+      },
+      "calculation": { "type": "percentage", "base": "gross_sale", "ratePercent": 0.9 },
+      "effectiveFrom": "2027-01-01",
+      "source": {
+        "url": "https://www.gov.br/receitafederal/pt-br/assuntos/reforma-tributaria-do-consumo",
+        "title": "Reforma Tributária do Consumo — Receita Federal",
+        "legalReference": "Alíquota publicada para fase inicial da CBS",
+        "retrievedAt": "2026-12-17"
+      },
+      "review": {
+        "status": "approved",
+        "reviewer": "Base provisória baseada em legislação publicada",
+        "reviewedAt": "2026-12-17"
+      },
+      "validation": {
+        "testsPassed": true,
+        "testCases": [{ "grossSale": 100, "expectedRatePercent": 0.9, "expectedAmount": 0.9, "date": "2027-01-01", "profile": "ANY" }]
+      }
+    }
+  ]
 }

@@ -364,6 +364,7 @@
       let kind = "product";
       let selectedScenario = "consumer";
       let backendConnected = false;
+      let staticRules = [];
       let simulationRequestId = 0;
       let cnpjLookupTimer = null;
       let cnpjLookupController = null;
@@ -410,7 +411,31 @@
 
       function updateEngineStatus(grossSale) {
         if (!backendConnected) {
-          $("engine-status").textContent = "Backend indisponível. Inicie o serviço local para consultar as regras.";
+          if (staticRules.length > 0) {
+            const profile = {
+              companyCnpj: CnpjLookup.normalizeCnpj($("cnpj").value),
+              regime: $("tax-regime").value,
+              activityCode: $("cnae").value.trim(),
+              itemKind: kind,
+              itemCode: $("tax-code").value.trim(),
+              originState: $("company-state").value.trim().toUpperCase(),
+              destinationState: $("destination-state").value.trim().toUpperCase(),
+              channel: selectedScenario,
+              revenue12m: value("revenue-12m"),
+              payroll12m: value("payroll-12m")
+            };
+            const comparison = CalculadoraReformaTributariaTaxEngine.comparePeriods({
+              grossSale,
+              profile,
+              currentRules: staticRules,
+              futureRules: staticRules,
+              currentDate: "2026-12-17",
+              futureDate: "2027-01-01"
+            });
+            renderComparison(comparison);
+          } else {
+            $("engine-status").textContent = "Backend indisponível e nenhuma base pública carregada.";
+          }
           return;
         }
         const profile = {
@@ -521,6 +546,7 @@
             return response.json();
           }).then((data) => {
             const publishedRules = (data.rules || []).filter((rule) => rule.status === "published");
+              staticRules = publishedRules;
             applyTaxData({
               rules: publishedRules,
               aiConfigured: false,
