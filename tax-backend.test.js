@@ -41,6 +41,7 @@ async function withBackend(options, run) {
     sourceCatalog: [source],
     adminToken: "test-admin-token",
     now: () => new Date("2026-12-16T12:00:00.000Z"),
+    calculationsEnabled: true,
     ...options
   });
   try {
@@ -235,6 +236,75 @@ test("simulation returns no tax result until rules are manually approved", async
     assert.equal(result.status, "unavailable");
     assert.equal(result.current.status, "unavailable");
     assert.equal(result.future.status, "unavailable");
+  });
+});
+
+test("disabled tax calculations hide published rules and block simulations and approval", async () => {
+  const rule = {
+    id: "review-pending-rule",
+    version: "1",
+    tax: "TEST_TAX",
+    status: "published",
+    scope: {
+      regime: companyProfile.regime,
+      activityCode: companyProfile.activityCode,
+      itemKind: companyProfile.itemKind,
+      itemCode: companyProfile.itemCode,
+      originState: companyProfile.originState,
+      destinationState: companyProfile.destinationState,
+      channel: companyProfile.channel
+    },
+    calculation: { type: "percentage", base: "gross_sale", ratePercent: 5 },
+    effectiveFrom: "2026-01-01",
+    source: {
+      url: "https://www.gov.br/test",
+      title: "Test regulation",
+      legalReference: "Art. 1º",
+      retrievedAt: "2026-12-01"
+    },
+    review: { status: "approved", reviewer: "Test reviewer", reviewedAt: "2026-12-10" },
+    validation: { testsPassed: true, testCases: ["test-only"] }
+  };
+  await withBackend({
+    calculationsEnabled: false,
+    publishedRules: [rule]
+  }, async ({ backend, baseUrl }) => {
+    backend.getState().proposals.push({
+      id: "pending-proposal",
+      status: "pending_review",
+      rule
+    });
+
+    const taxData = await fetch(`${baseUrl}/api/tax-data`).then((response) => response.json());
+    assert.equal(taxData.calculationEnabled, false);
+    assert.deepEqual(taxData.rules, []);
+
+    const simulation = await fetch(`${baseUrl}/api/simulate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ grossSale: 100, profile: companyProfile })
+    }).then((response) => response.json());
+    assert.equal(simulation.status, "unavailable");
+
+    const approval = await fetch(`${baseUrl}/api/proposals/pending-proposal/approve`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer test-admin-token"
+      },
+      body: JSON.stringify({
+        reviewer: "Test reviewer",
+        testCases: [{
+          grossSale: 100,
+          expectedRatePercent: 5,
+          expectedAmount: 5,
+          date: "2026-12-16",
+          profile: companyProfile
+        }]
+      })
+    });
+    assert.equal(approval.status, 423);
+    assert.equal(backend.getState().rules.length, 0);
   });
 });
 

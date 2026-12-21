@@ -32,3 +32,10 @@ test("does not overwrite damaged history or ignore storage failures", () => {
     setItem: () => { throw new Error("storage full"); }
   }, { savedAt: "now", values: {} }), /storage full/);
 });
+
+test("detects unsaved changes to values and scenario metadata", () => {
+  const saved = { kind: "product", selectedScenario: "consumer", values: { price: "50" } };
+  assert.equal(history.hasUnsavedChanges({ ...saved, values: { price: "50" } }, saved), false);
+  assert.equal(history.hasUnsavedChanges({ ...saved, values: { price: "60" } }, saved), true);
+  assert.equal(history.hasUnsavedChanges({ ...saved, selectedScenario: "ecommerce" }, saved), true);
+});

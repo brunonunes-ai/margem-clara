@@ -1,7 +1,8 @@
 {
   "datasetVersion": "0.1.0",
   "status": "no-approved-rules",
-  "warning": "A calculadora de impostos reais ainda está em construção. Não há regras fiscais validadas para calcular os tributos desta venda.",
+  "calculationEnabled": false,
+  "warning": "Cálculos tributários desativados até revisão contábil dos modelos para Simples Nacional, Lucro Presumido e Lucro Real. Nenhuma alíquota foi estimada.",
   "autopublish": false,
   "sources": [
     {

@@ -201,7 +201,8 @@ function validateRuleCases(rule, testCases) {
 function createTaxBackend(options = {}) {
   const dataDirectory = options.dataDirectory || path.join(__dirname, "data");
   const sourceCatalog = options.sourceCatalog || require("./tax-rules.json").sources;
-  const publishedRules = Array.isArray(options.publishedRules) ? options.publishedRules : [];
+  const calculationsEnabled = options.calculationsEnabled === true;
+  const publishedRules = calculationsEnabled && Array.isArray(options.publishedRules) ? options.publishedRules : [];
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const pdfExtractor = options.pdfExtractor;
   const aiConfig = options.aiConfig || {};
@@ -570,7 +571,8 @@ function createTaxBackend(options = {}) {
     if (request.method === "GET" && url.pathname === "/api/tax-data") {
       return jsonResponse(response, 200, {
         datasetVersion: state.datasetVersion,
-        rules: state.rules.filter((rule) => rule.status === "published"),
+        calculationEnabled: calculationsEnabled,
+        rules: calculationsEnabled ? state.rules.filter((rule) => rule.status === "published") : [],
         aiConfigured: Boolean((aiConfig.url && aiConfig.apiKey && aiConfig.model) || options.summarizeDocument),
         pendingProposals: state.proposals.filter((proposal) => proposal.status === "pending_review").length,
         documentCount: state.documents.length,
@@ -619,8 +621,8 @@ function createTaxBackend(options = {}) {
       const result = comparePeriods({
         grossSale: body.grossSale,
         profile: body.profile,
-        currentRules: state.rules,
-        futureRules: state.rules,
+        currentRules: calculationsEnabled ? state.rules : [],
+        futureRules: calculationsEnabled ? state.rules : [],
         currentDate: date,
         futureDate: "2027-01-01"
       });
@@ -629,6 +631,11 @@ function createTaxBackend(options = {}) {
     const approvalMatch = /^\/api\/proposals\/([^/]+)\/approve$/.exec(url.pathname);
     if (request.method === "POST" && approvalMatch) {
       if (!authorize(request)) return jsonResponse(response, 401, { error: "Autorização administrativa necessária." });
+      if (!calculationsEnabled) {
+        return jsonResponse(response, 423, {
+          error: "A publicação de regras está bloqueada até a revisão contábil dos modelos tributários."
+        });
+      }
       let body;
       try {
         body = await readJsonBody(request);

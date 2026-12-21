@@ -39,7 +39,11 @@
     return versions;
   }
 
-  const api = { read, save, remove };
+  function hasUnsavedChanges(current, saved) {
+    return JSON.stringify(current) !== JSON.stringify(saved);
+  }
+
+  const api = { read, save, remove, hasUnsavedChanges };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.PremiseHistory = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);
