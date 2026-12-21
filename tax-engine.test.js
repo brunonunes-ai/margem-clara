@@ -162,5 +162,6 @@ test("does not claim a period comparison when either rule base is missing", () =
 test("public catalog has no published rates until validated rules are added", () => {
   const catalog = require("./tax-rules.json");
   assert.equal(catalog.status, "no-approved-rules");
+  assert.equal(catalog.calculationEnabled, false);
   assert.deepEqual(catalog.rules, []);
 });

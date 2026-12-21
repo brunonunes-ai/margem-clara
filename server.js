@@ -5,9 +5,11 @@ const { createTaxBackend } = require("./tax-backend");
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || "127.0.0.1";
 const pollInterval = Math.max(60_000, Number(process.env.SOURCE_POLL_INTERVAL_MS || 6 * 60 * 60 * 1000));
+const taxCatalog = require("./tax-rules.json");
 
 const backend = createTaxBackend({
-  publishedRules: require("./tax-rules.json").rules,
+  calculationsEnabled: taxCatalog.calculationEnabled === true,
+  publishedRules: taxCatalog.rules,
   aiConfig: {
     url: process.env.AI_API_URL,
     apiKey: process.env.AI_API_KEY,

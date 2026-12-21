@@ -278,6 +278,7 @@
               <button type="button" id="delete-version">Excluir selecionada</button>
             </div>
             <p class="hint" id="history-status" role="status" aria-live="polite"></p>
+            <p class="hint">Restaurar substitui as premissas atuais; se houver alterações desde o último salvamento ou restauração, será solicitada confirmação.</p>
             <p class="hint">A versão registra qual base fiscal estava carregada, mas ao restaurar usa as regras atuais; não recupera regras antigas nem garante o mesmo resultado.</p>
           </div>
         </div>
@@ -390,6 +391,7 @@
       let backendConnected = false;
       let staticRules = [];
       let staticRulesWarning = "";
+      let taxCalculationsEnabled = false;
       let simulationRequestId = 0;
       let cnpjLookupTimer = null;
       let cnpjLookupController = null;
@@ -546,7 +548,9 @@
           $("cash-label").textContent = "Repasse após Split Payment · aguardando regras";
           $("cash-received").textContent = "Não calculado";
         } else if (comparison.status === "unavailable") {
-          $("engine-status").textContent = "Motor próprio: consultaria as regras atuais e as de 2027 para este perfil, mas as bases oficiais aprovadas ainda não estão conectadas. Não foi calculada alíquota.";
+          $("engine-status").textContent = taxCalculationsEnabled
+            ? "Motor próprio: não há regras aprovadas e vigentes para este perfil. Não foi calculada alíquota."
+            : "Cálculos tributários desativados até revisão contábil dos modelos para os três regimes. Nenhuma alíquota foi estimada.";
           $("current-rate-summary").textContent = result.status === "calculated" ? pct(result.ratePercent) : "Não calculada";
           $("future-rate-summary").textContent = comparison.future.status === "calculated" ? pct(comparison.future.ratePercent) : "Não calculada";
           $("impact-current").textContent = result.status === "calculated" ? fmt(result.amount) : "Não calculado";
@@ -598,6 +602,8 @@
 
       function applyTaxData(data, useBackend = true) {
         fiscalDatasetVersion = typeof data.datasetVersion === "string" ? data.datasetVersion : "não informada";
+        taxCalculationsEnabled = data.calculationEnabled === true;
+        staticRules = taxCalculationsEnabled ? (data.rules || []) : [];
         const statusIds = {
           "fazenda-reforma-tributaria-regulamentacao": "source-fazenda-status",
           "receita-reforma-tributaria-consumo": "source-receita-status",
@@ -626,11 +632,14 @@
             if (!response.ok) throw new Error("Base estática indisponível");
             return response.json();
           }).then((data) => {
-            const publishedRules = (data.rules || []).filter((rule) => rule.status === "published");
+            const publishedRules = data.calculationEnabled === true
+              ? (data.rules || []).filter((rule) => rule.status === "published")
+              : [];
             staticRules = publishedRules;
             staticRulesWarning = data.warning || "";
             applyTaxData({
               rules: publishedRules,
+              calculationEnabled: data.calculationEnabled === true,
               datasetVersion: data.datasetVersion,
               aiConfigured: false,
               pendingProposals: 0,
@@ -758,24 +767,33 @@
         return version;
       }
 
+      function capturePremises() {
+        return {
+          kind,
+          selectedScenario,
+          values: Object.fromEntries(inputs.map((input) => [input.id, input.value])),
+          companyName: $("company-name").textContent,
+          cnaeDescription: $("cnae-description").textContent
+        };
+      }
+
+      let savedPremises = capturePremises();
+
       function reportHistoryError(error) {
         $("history-status").textContent = `Não foi possível acessar o histórico: ${error.message}. Confira as permissões e o espaço do navegador.`;
       }
 
       $("save-version").addEventListener("click", () => {
         try {
-          const values = Object.fromEntries(inputs.map((input) => [input.id, input.value]));
+          const premises = capturePremises();
           const version = {
             id: crypto.randomUUID(),
             savedAt: new Date().toISOString(),
             datasetVersion: fiscalDatasetVersion,
-            kind,
-            selectedScenario,
-            values,
-            companyName: $("company-name").textContent,
-            cnaeDescription: $("cnae-description").textContent
+            ...premises
           };
           const versions = PremiseHistory.save(window.localStorage, version);
+          savedPremises = premises;
           showHistory(versions);
           $("saved-versions").value = version.id;
           $("history-status").textContent = "Versão salva neste navegador.";
@@ -787,6 +805,8 @@
       $("restore-version").addEventListener("click", () => {
         try {
           const version = selectedVersion(PremiseHistory.read(window.localStorage));
+          if (PremiseHistory.hasUnsavedChanges(capturePremises(), savedPremises) &&
+              !window.confirm("As premissas atuais têm alterações não salvas. Substituí-las pela versão selecionada?")) return;
           cnpjLookupRequestId += 1;
           simulationRequestId += 1;
           window.clearTimeout(cnpjLookupTimer);
@@ -799,6 +819,7 @@
           $("cnae-description").textContent = typeof version.cnaeDescription === "string" ? version.cnaeDescription : "";
           $("cnpj-lookup-status").textContent = "Dados restaurados de uma versão salva. Consulte o CNPJ novamente para atualizar o cadastro.";
           selectedScenario = ["consumer", "reseller", "ecommerce"].includes(version.selectedScenario) ? version.selectedScenario : "consumer";
+          savedPremises = capturePremises();
           $("history-status").textContent = `Versão restaurada. Base fiscal ao salvar: ${version.datasetVersion || "não informada"}; base atual: ${fiscalDatasetVersion}. Os tributos usam somente regras atuais.`;
           render();
         } catch (error) {
