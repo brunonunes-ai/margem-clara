@@ -70,6 +70,10 @@ test("rejects foreign origins, unsupported routes and invalid payloads", async (
     });
     assert.equal(foreign.status, 403);
     assert.equal((await fetch(`${url}/api/admin`)).status, 404);
+    assert.equal((await fetch(`${url}/homologacao`)).status, 200);
+    assert.equal((await fetch(`${url}/rtc-ui.js`)).status, 200);
+    assert.equal((await fetch(`${url}/gateway.js`)).status, 404);
+    assert.equal((await fetch(`${url}/calculadora/db/calculadora-pro.db`)).status, 404);
     const invalid = await fetch(`${url}/api/rtc/regime-regular`, {
       method: "POST",
       headers: { "content-type": "application/json" },

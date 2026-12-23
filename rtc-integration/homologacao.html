@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homologação local | Calculadora Nova Reforma</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f6f2; color: #17231d; font: 15px/1.5 system-ui, sans-serif; }
+    main { max-width: 860px; margin: auto; padding: 26px 18px; }
+    h1 { font-size: clamp(24px, 5vw, 36px); }
+    .card { padding: 22px; background: #fff; border: 1px solid #e8ebe6; border-radius: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    label { display: block; font-size: 13px; font-weight: 650; }
+    input, select { display: block; width: 100%; height: 43px; margin-top: 5px; padding: 8px; border: 1px solid #dfe4de; border-radius: 9px; font: inherit; }
+    input[type=checkbox] { display: inline-block; width: 18px; height: 18px; vertical-align: middle; }
+    button { margin-top: 18px; padding: 11px 16px; border: 0; border-radius: 9px; background: #226b4b; color: white; font: inherit; cursor: pointer; }
+    .notice { padding: 12px; background: #fbf6e9; border-radius: 9px; }
+    #rtc-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+    a { color: #226b4b; }
+    @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .card { padding: 16px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="/">← Calculadora de margem</a></p>
+    <h1>Calculadora Nova Reforma</h1>
+    <p class="notice"><strong>Homologação local, não pública.</strong> Exemplo limitado ao regime regular, sem Imposto Seletivo ou grupos especiais. Não é uma apuração fiscal. Não use dados reais neste ambiente.</p>
+    <form class="card" id="rtc-form">
+      <div class="grid">
+        <label>Regime tributário
+          <select name="regime" required><option value="">Selecione</option><option value="regular">Regime regular do IBS/CBS</option><option value="simples">Simples Nacional — indisponível</option><option value="mei">MEI — indisponível</option></select>
+        </label>
+        <label>Produto ou serviço
+          <select name="kind" required><option value="">Selecione</option><option value="produto">Produto</option><option value="servico">Serviço</option></select>
+        </label>
+        <label>Data e hora do fato gerador<input name="datetime" type="datetime-local" required></label>
+        <label>Fuso da operação
+          <select name="offset" required><option value="">Selecione</option><option>-02:00</option><option>-03:00</option><option>-04:00</option><option>-05:00</option></select>
+        </label>
+        <label>UF aplicável ao cálculo<input name="uf" pattern="[A-Z]{2}" maxlength="2" required></label>
+        <label>Código IBGE do município aplicável<input name="municipio" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" required></label>
+        <label>NCM do produto ou NBS do serviço<input name="code" inputmode="numeric" required></label>
+        <label>CST de IBS/CBS<input name="cst" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" required></label>
+        <label>cClassTrib<input name="classification" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+        <label>Valor da operação em reais<input name="value" inputmode="decimal" placeholder="Ex.: 1000.00" required></label>
+        <label>Base de cálculo IBS/CBS em reais<input name="base" inputmode="decimal" placeholder="Ex.: 1000.00" required></label>
+      </div>
+      <div id="rtc-rates" hidden>
+        <p>Para 2027, informe as alíquotas nominais em pontos percentuais. O motor identifica o resultado como simulado.</p>
+        <div class="grid">
+          <label>CBS (%)<input name="cbs" inputmode="decimal"></label>
+          <label>IBS estadual (%)<input name="ufRate" inputmode="decimal"></label>
+          <label>IBS municipal (%)<input name="cityRate" inputmode="decimal"></label>
+        </div>
+      </div>
+      <p>Os códigos, a base e a localidade devem ser definidos por quem conhece a operação. O formulário não determina a natureza, origem ou destino nem verifica a elegibilidade de benefícios.</p>
+      <label><input type="checkbox" name="confirmed"> Confirmo que a base, a classificação e a localidade são aplicáveis e que a operação não exige Imposto Seletivo ou grupos especiais.</label>
+      <button type="submit">Consultar motor local</button>
+    </form>
+    <section class="card" aria-labelledby="rtc-result-title">
+      <h2 id="rtc-result-title">Resultado e memória de cálculo</h2>
+      <div id="rtc-result" role="status" aria-live="polite">Informe os dados para consultar.</div>
+    </section>
+  </main>
+  <script src="/rtc-ui.js"></script>
+</body>
+</html>

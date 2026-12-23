@@ -1,6 +1,8 @@
 "use strict";
 
 const http = require("node:http");
+const { readFile } = require("node:fs/promises");
+const path = require("node:path");
 
 const MAX_BODY_BYTES = 128 * 1024;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -26,6 +28,13 @@ function createGateway({ regularPort = 8080, simplesPort = 8082 } = {}) {
     "/api/rtc/regime-regular": `http://127.0.0.1:${validPort(regularPort)}/api/calculadora/observabilidade/regime-geral`,
     "/api/rtc/simples-nacional": `http://127.0.0.1:${validPort(simplesPort)}/api/calculadora/observabilidade/simples-nacional/nao-assistido`
   };
+  const staticFiles = new Map([
+    ["/", ["../index.html", "text/html; charset=utf-8"]],
+    ["/homologacao", ["homologacao.html", "text/html; charset=utf-8"]],
+    ["/rtc-ui.js", ["ui.js", "text/javascript; charset=utf-8"]],
+    ...["cnpj-lookup.js", "tax-engine.js", "das-mei-2026.js", "premise-history.js", "tax-rules.json"].map((file) =>
+      [`/${file}`, [`../${file}`, file.endsWith(".json") ? "application/json; charset=utf-8" : "text/javascript; charset=utf-8"]])
+  ]);
   let inFlight = 0;
   const server = http.createServer((request, response) => {
     const port = server.address()?.port;
@@ -33,6 +42,17 @@ function createGateway({ regularPort = 8080, simplesPort = 8082 } = {}) {
     if (!allowedHosts.includes(request.headers.host) ||
         (request.headers.origin && !allowedHosts.map((host) => `http://${host}`).includes(request.headers.origin))) {
       return send(response, 403, { erro: "Origem ou endereço não permitido." });
+    }
+    if (request.method === "GET" && staticFiles.has(request.url)) {
+      const [filename, contentType] = staticFiles.get(request.url);
+      readFile(path.join(__dirname, filename)).then((content) => {
+        response.writeHead(200, {
+          "content-type": contentType, "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        });
+        response.end(content);
+      }).catch(() => send(response, 500, { erro: "Arquivo do laboratório indisponível." }));
+      return;
     }
     const destination = destinations[request.url];
     if (request.method !== "POST" || !destination) return send(response, 404, { erro: "Rota não encontrada." });

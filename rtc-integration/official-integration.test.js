@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createGateway } = require("./gateway");
+const { operation, result } = require("./ui");
 
 test("passes documented examples through the actual official offline engines", async () => {
   const gateway = createGateway({ regularPort: 18080, simplesPort: 18082 });
@@ -46,6 +47,23 @@ test("passes documented examples through the actual official offline engines", a
     assert.equal(simulated.resultado.objetos[0].tribCalc.IBSCBS.gIBSCBS.vIBS, "0.48");
     assert.equal(simulated.resultado.objetos[1].estadoItem, "INCONSISTENCIA_ENTRADA");
     assert.equal(simulated.resultado.objetos[1].erros[0].code, "REG-011");
+
+    const formFields = {
+      regime: "regular", kind: "servico", datetime: "2027-03-10T10:00", offset: "-03:00",
+      uf: "RS", municipio: "4314902", code: "122011200", cst: "200", classification: "200028",
+      value: "1200.00", base: "1200.00", cbs: "8.8", ufRate: "0.05", cityRate: "0.05", confirmed: true
+    };
+    const fromForm = await simulate("regime-regular", operation(formFields));
+    const displayed = result(fromForm, formFields);
+    assert.match(displayed, /CALCULO_SIMULADO/);
+    assert.match(displayed, /CBS: R\$ 42\.24; IBS estadual: R\$ 0\.24; IBS municipal: R\$ 0\.24/);
+    assert.match(displayed, /Soma destes componentes: R\$ 42\.72/);
+    assert.match(displayed, /Art\. 129/);
+    const productFields = { ...formFields, kind: "produto", code: "10063021", classification: "200003",
+      datetime: "2026-06-01T10:00", value: "100.00", base: "100.00" };
+    const product = await simulate("regime-regular", operation(productFields));
+    assert.match(result(product, productFields), /CBS: R\$ 0\.00; IBS estadual: R\$ 0\.00; IBS municipal: R\$ 0\.00/);
+    assert.match(result(product, productFields), /Art\. 125/);
 
     const simples = await simulate("simples-nacional", {
       id: "teste", versao: "3.0.0", data: "2027-03-15", tpDoc: "55", CRT: "1",

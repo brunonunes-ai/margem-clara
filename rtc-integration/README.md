@@ -1,6 +1,6 @@
 # Integração RTC: laboratório local
 
-**Situação:** protótipo local, sem integração ao site público e sem autorização para uso em produção. A calculadora de margem e o site existente não são modificados. Não há formulário ou consulta de classificações integrado, apresentação educativa, hospedagem pública ou homologação. O teste de dois exemplos não habilita cenários tributários para usuários.
+**Situação:** protótipo local de homologação, sem integração ao site público e sem autorização para uso em produção. Na branch de desenvolvimento, o nome de exibição foi atualizado e a calculadora de margem preservada. O formulário experimental cobre somente um item de regime regular, sem Imposto Seletivo ou grupos especiais, e não há consulta de classificações, hospedagem pública nem homologação. Os exemplos testados não habilitam cenários tributários para usuários.
 
 ## Arquitetura e versões
 
@@ -61,7 +61,7 @@ npm run test:rtc-official
 RTC_REGULAR_PORT=18080 RTC_SIMPLES_PORT=18082 node rtc-integration/gateway.js
 ```
 
-`test:rtc-official` exige essas duas portas e as versões fixadas acima. Interrompa os três processos ao terminar. Os exemplos de teste são sintéticos e não são recomendações de classificação fiscal.
+`test:rtc-official` exige essas duas portas e as versões fixadas acima. Com os três processos ativos, acesse **somente localmente** `http://127.0.0.1:4188/homologacao`. A raiz `/` serve a calculadora de margem; a tela experimental é separada e não está vinculada ao site público. Não use dados reais no laboratório. Interrompa os três processos ao terminar. Os exemplos de teste são sintéticos e não são recomendações de classificação fiscal.
 
 ## Contrato local e interpretação
 
@@ -69,13 +69,21 @@ RTC_REGULAR_PORT=18080 RTC_SIMPLES_PORT=18082 node rtc-integration/gateway.js
 
 HTTP 200 não garante que todos os itens foram calculados: preservar individualmente `CALCULADO`, `CALCULO_SIMULADO`, `INCONSISTENCIA_ENTRADA`, `NAO_IMPLEMENTADO`, `FALHA_TECNICA` e, no Simples, `NAO_CALCULADO`. Os totais podem conter apenas itens calculados. Faltas ou falhas devem ser exibidas ao usuário, não convertidas em zero ou sucesso. O resultado deve ser apresentado por tributo, com competência, versões, premissas, memória e fundamentos retornados, sem afirmá-lo como valor definitivamente devido. A mensagem obrigatória é: “Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado.”
 
-No ensaio local, as suítes oficiais passaram com Java 25: regular 1.314 testes, 10 ignorados; Simples 376 testes. O teste `official-integration.test.js` cobre exemplos oficiais: operação regular de 2026 com memória de cálculo `Art. 125`, operação de 2027 com serviço simulado e item inconsistente, e operação Simples de 2027 com estado `NAO_CALCULADO`/`REGIME_SOMENTE_RECEITA`. As alíquotas do exemplo de 2027 são dados fictícios explicitamente informados no teste, não valores presumidos pela aplicação. Isso não valida a legislação integral nem substitui testes para cada cenário e estado antes da publicação.
+No ensaio local, as suítes oficiais passaram com Java 25: regular 1.314 testes, 10 ignorados; Simples 376 testes. O teste `official-integration.test.js` cobre exemplos oficiais: operação regular de 2026 com memória de cálculo `Art. 125`, operação de 2027 com serviço simulado e item inconsistente, e operação Simples de 2027 com estado `NAO_CALCULADO`/`REGIME_SOMENTE_RECEITA`. Também exercita a entrada e saída do formulário com os exemplos de produto e serviço. As alíquotas do exemplo de 2027 são dados fictícios explicitamente informados no teste, não valores presumidos pela aplicação. Isso não valida a legislação integral nem substitui testes para cada cenário e estado antes da publicação.
 
-## Pendências para disponibilização
+### Relatório desta etapa
 
-1. Implementar formulários de produtos e serviços conforme contratos oficiais, solicitando dados ausentes e classificações NCM/NBS, CST e cClassTrib sem presumir escolhas. Integrar consultas oficiais, incluindo atividades do Simples, e testes para cada cenário disponibilizado.
-2. Construir apresentação por tributo e “Entenda seu cálculo”, com memória, fundamento legal, versões e aviso; distinguir estados simulados, parciais e falhas. Não calcular IRPJ/CSLL do Lucro Real por venda sem dados suficientes.
-3. Projetar e testar API pública com HTTPS, CORS restrito ao domínio autorizado, controle de tráfego, limites, tratamento de dados e segredos, observabilidade sem dados sensíveis e proteção contra abuso. Manter motores, SQLite, métricas e endpoints administrativos em rede privada. Não expor diretamente este gateway ou os serviços Java.
-4. Fixar imagens e dependências, automatizar geração e atualização versionada dos bancos, testes oficiais e testes de integração; medir CPU, memória, latência e custos. Fazer implantação progressiva com reversão, verificando o site existente e mantendo módulos não testados desligados.
+- `npm test`: 50 testes passaram; inclui validação de entrada, estados incompletos, arredondamento da soma em centavos e verificações de isolamento do gateway. `npm run test:rtc-official`: passou com os dois serviços locais e as versões acima.
+- Navegador em 375 × 812: formulário de serviço de 2027 consultou o motor, exibiu o estado simulado e os componentes esperados; alteração de campo invalidou o resultado. A calculadora de margem foi exibida sem rolagem horizontal nessa largura. Isso não cobre todos os navegadores ou dispositivos.
+- O gateway rejeita origens estranhas e rotas não previstas, limita tamanhos e chamadas simultâneas e usa apenas endereços locais fixos. Não aceita o domínio público, não possui rate limiting por cliente, TLS, proteção de produção nem validação completa dos contratos. Não foi realizado pentest ou teste de carga.
+- As ferramentas automatizadas específicas de revisão de código, CodeQL e varredura de segredos não estavam disponíveis nesta sessão. Não há aprovação de segurança. A verificação de HTTPS público, CORS de produção e isolamento da hospedagem depende de infraestrutura ainda não criada.
+
+## Checklist para disponibilização
+
+- [ ] Completar formulários de produtos e serviços para ambos os motores, origem, destino e natureza da operação; determinar explicitamente a localidade usada pelo motor conforme cada cenário, sem inferi-la. Integrar consultas oficiais de NCM/NBS, CST, cClassTrib e atividades do Simples, e testes para cada cenário disponibilizado. A tela atual exige confirmação da base e do enquadramento, mas não os verifica.
+- [ ] Expandir a apresentação por tributo e “Entenda seu cálculo” para todas as estruturas oficiais, incluindo Imposto Seletivo, memória e fundamentos quando presentes; distinguir estados simulados, parciais e falhas. Não calcular IRPJ/CSLL do Lucro Real por venda sem dados suficientes.
+- [ ] Projetar e testar API pública com HTTPS, CORS restrito ao domínio autorizado, controle de tráfego, limites, tratamento de dados e segredos, observabilidade sem dados sensíveis e proteção contra abuso. Manter motores, SQLite, métricas e endpoints administrativos em rede privada. Não expor diretamente este gateway ou os serviços Java.
+- [ ] Fixar imagens e dependências, automatizar geração e atualização versionada dos bancos, testes oficiais e testes de integração; medir CPU, memória, latência e custos.
+- [ ] Executar verificações de segurança independentes, testes completos de dispositivos e navegadores e homologação técnica. Fazer implantação progressiva com reversão, verificando o site existente e mantendo módulos não testados desligados.
 
 **Custos:** o [Render](https://render.com/pricing) anuncia instâncias de 512 MB a partir de US$ 7/mês. Três instâncias desse preço seriam US$ 21/mês de computação como exemplo, não uma oferta dimensionada: não foi verificado se 512 MB atende a cada motor, nem foram incluídos armazenamento, tráfego, impostos, disponibilidade ou outros serviços. O Pages continua estático; hospedagem gratuita para esta arquitetura e custo final ainda não foram comprovados.
