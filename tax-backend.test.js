@@ -126,12 +126,28 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.doesNotMatch(page, /Calculadora Reforma Tributária/);
     assert.match(page, /Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado\./);
     assert.match(page, /Tributos por venda indisponíveis/);
+    assert.match(page, /<aside class="VegasTechBanner" aria-labelledby="vegas-banner-title">/);
+    assert.match(page, /Parceiro patrocinador/);
+    assert.match(page, /Publicidade/);
+    assert.match(page, /<img class="vegas-logo" src="assets\/vegas-tech-logo\.png" alt="Vegas Tech Brasil"/);
+    assert.match(page, /href="https:\/\/vegastechbrasil\.com\.br\/" target="_blank" rel="noopener noreferrer sponsored"/);
+    assert.ok(page.indexOf('class="VegasTechBanner"') < page.indexOf('class="layout"'));
     assert.doesNotMatch(page, /https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/);
     assert.match(page, /<a href="\/privacidade\.html">Política de Privacidade<\/a>/);
     assert.match(page, /<script src="consent\.js"><\/script>/);
     assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/pagead2\.googlesyndication\.com/);
     assert.equal(await fs.readFile(path.join(__dirname, "CNAME"), "utf8"), "calculadoranovareforma.com.br\n");
     assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/brasilapi\.com\.br/);
+
+    const bannerCss = await fetch(`${baseUrl}/vegas-tech-banner.css`);
+    assert.equal(bannerCss.status, 200);
+    assert.match(bannerCss.headers.get("content-type"), /^text\/css/);
+    assert.match(await bannerCss.text(), /prefers-reduced-motion/);
+
+    const logoResponse = await fetch(`${baseUrl}/assets/vegas-tech-logo.png`);
+    assert.equal(logoResponse.status, 200);
+    assert.equal(logoResponse.headers.get("content-type"), "image/png");
+    assert.deepEqual(Buffer.from(await logoResponse.arrayBuffer()), await fs.readFile(path.join(__dirname, "assets/vegas-tech-logo.png")));
 
     const scriptResponse = await fetch(`${baseUrl}/cnpj-lookup.js`);
     assert.equal(scriptResponse.status, 200);
