@@ -563,7 +563,8 @@ function createTaxBackend(options = {}) {
       ["/das-mei-2026.js", ["das-mei-2026.js", "text/javascript; charset=utf-8"]],
       ["/cnpj-lookup.js", ["cnpj-lookup.js", "text/javascript; charset=utf-8"]],
       ["/premise-history.js", ["premise-history.js", "text/javascript; charset=utf-8"]],
-      ["/tax-rules.json", ["tax-rules.json", "application/json; charset=utf-8"]]
+      ["/tax-rules.json", ["tax-rules.json", "application/json; charset=utf-8"]],
+      ["/ads.txt", ["ads.txt", "text/plain; charset=utf-8"]]
     ]);
     if (request.method === "GET" && staticFiles.has(url.pathname)) {
       const [filename, contentType] = staticFiles.get(url.pathname);
@@ -573,7 +574,7 @@ function createTaxBackend(options = {}) {
         "cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-frame-options": "DENY",
-        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://brasilapi.com.br; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://brasilapi.com.br; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"
       });
       return response.end(content);
     }
