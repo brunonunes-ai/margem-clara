@@ -1,4 +1,4 @@
-# Margem Clara — portal gratuito de preço e margem
+# Calculadora Reforma Tributária — portal gratuito de preço e margem
 
 O acesso às calculadoras é gratuito, sem assinatura ou cobrança. O portal é voltado a MEIs, vendedores, comerciantes, prestadores de serviços, contadores e pequenos empresários. A calculadora atual mostra margens **antes dos tributos**; cálculos fiscais ainda não estão validados ou ativados.
 

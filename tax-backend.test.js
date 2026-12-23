@@ -85,7 +85,7 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     const pageResponse = await fetch(baseUrl);
     assert.equal(pageResponse.status, 200);
     const page = await pageResponse.text();
-    assert.match(page, /<title>Margem Clara \| Calculadora gratuita de preço e margem<\/title>/);
+    assert.match(page, /<title>Calculadora Reforma Tributária \| Preço e margem gratuitos<\/title>/);
     assert.doesNotMatch(page, /googlesyndication\.com|doubleclick\.net/);
     assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/brasilapi\.com\.br/);
 
