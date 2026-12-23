@@ -4,7 +4,7 @@ O acesso às calculadoras é gratuito, sem assinatura ou cobrança. O portal é 
 
 ## Publicidade e patrocínios
 
-O componente `VegasTechBanner`, na página inicial, é publicidade direta independente do AdSense. A área `.vegas-logo-slot` exibe o nome da empresa em texto até que a logomarca oficial seja fornecida e seu uso comercial autorizado; não se trata de uma logomarca.
+O componente `VegasTechBanner`, na página inicial, é publicidade direta independente do AdSense. A logomarca em `assets/vegas-tech-logo.png` foi fornecida pelo responsável pelo projeto para uso no banner.
 
 O script oficial do Google AdSense para anúncios automáticos está instalado uma única vez no `index.html`, com o identificador `ca-pub-6675017048254567`. O arquivo `ads.txt` publica a declaração `google.com, pub-6675017048254567, DIRECT, f08c47fec0942fa0` na raiz do site. A instalação técnica não comprova aprovação do site ou da conta no AdSense, nem garante que anúncios serão exibidos.
 
