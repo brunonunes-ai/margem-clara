@@ -12,10 +12,18 @@ O ID público de editor informado para o AdSense é `pub-6675017048254567` (iden
 2. Elaborar e publicar uma política de privacidade verdadeira para o portal, incluindo a consulta de CNPJ à BrasilAPI, o armazenamento local e os provedores de publicidade. Definir o contato responsável e revisar as exigências legais aplicáveis.
 3. Configurar a gestão de consentimento aplicável. Para anúncios personalizados no EEE, Reino Unido e Suíça, o Google exige uma CMP certificada integrada ao TCF. Validar também as exigências aplicáveis ao público brasileiro; não tratar uma mensagem informal como substituta da solução exigida.
 4. Conferir os riscos de carregar scripts de terceiros em uma página que recebe dados de CNPJ, custos e preços. Não enviar esses valores aos anunciantes; o código de terceiros pode acessar a página e exige revisão de segurança e privacidade.
-5. Se o Google exigir `ads.txt`, verificar sua disponibilização na **raiz do domínio**. A publicação atual usa `brunonunes-ai.github.io/margem-clara/`; um arquivo apenas dentro de `/margem-clara/` não corresponde a `/ads.txt` na raiz. Verificar a propriedade e as opções de publicação do domínio ou usar um domínio próprio.
+5. Se o Google exigir `ads.txt`, publicá-lo em `https://calculadoranovareforma.com.br/ads.txt` depois que o DNS do domínio estiver apontando para o GitHub Pages.
 6. Somente após essas etapas, inserir o código oficial de anúncios automáticos fornecido pela conta e atualizar/testar a política de segurança de conteúdo quando houver uso do servidor Node.js.
 
 Referências: [anúncios automáticos](https://support.google.com/adsense/answer/9261307?hl=pt-BR), [ads.txt](https://support.google.com/adsense/answer/12171612?hl=pt-BR), [requisitos de consentimento](https://support.google.com/adsense/answer/13554116) e [política de privacidade para anúncios](https://support.google.com/adsense/answer/1348695).
+
+## Hospedagem e domínio
+
+O portal é hospedado gratuitamente no GitHub Pages. O domínio personalizado configurado para o site é `calculadoranovareforma.com.br`; o domínio precisa ter os registros DNS abaixo no Registro.br para que o endereço passe a funcionar. As alterações de DNS podem levar até 24 horas para se propagar.
+
+Na zona DNS, crie quatro registros `A` para o nome `@`, apontando para `185.199.108.153`, `185.199.109.153`, `185.199.110.153` e `185.199.111.153`. Remova registros `A` conflitantes no mesmo nome. Opcionalmente, para também atender `www.calculadoranovareforma.com.br`, crie um registro `CNAME` para `www` apontando diretamente para `brunonunes-ai.github.io` (sem `/margem-clara`). Não crie registros DNS curinga.
+
+Depois que o DNS estiver correto, o GitHub Pages poderá emitir o certificado HTTPS; ative **Enforce HTTPS** quando essa opção ficar disponível. Consulte a [documentação oficial do GitHub Pages sobre domínios personalizados](https://docs.github.com/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
 
 ## Executar localmente
 
