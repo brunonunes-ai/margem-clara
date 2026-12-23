@@ -2,9 +2,15 @@
 
 ## Estado
 
-Os cálculos tributários estão desativados. `tax-rules.json` não contém regras aprovadas e a trava impede o backend de simular tributos, expor regras ou aprovar propostas. Não altere `calculationEnabled` para `true` para contornar esta revisão.
+Os cálculos tributários por venda estão desativados. `tax-rules.json` não contém regras aprovadas e a trava impede o backend de simular tributos por venda, expor regras ou aprovar propostas. Não altere `calculationEnabled` para `true` para contornar esta revisão. A estimativa mensal do DAS-MEI geral de 2026 é um módulo separado e limitado, descrito no README; não calcula o imposto de uma venda nem confirma o enquadramento.
 
 O objetivo solicitado é uma estimativa orientativa por venda para MEI, Simples Nacional, Lucro Presumido e Lucro Real, cobrindo produtos e serviços. A infraestrutura agora exige regras tipadas, escopo explícito, entradas obrigatórias, vigência, fonte e arredondamento; separa tributos calculados na operação de rateios gerenciais de tributos de período e registra as entradas usadas na memória de cálculo. Os tipos genéricos disponíveis (taxa por operação, taxa efetiva progressiva e rateio por participação na receita do período) não são regras oficiais e não modelam, sozinhos, os regimes tributários. Não publique taxas genéricas nem trate os mecanismos como apuração fiscal.
+
+## Motores oficiais e tabelas pendentes
+
+- As calculadoras oficiais [regime regular](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular) e [Simples Nacional](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional) são APIs Java/Spring com banco de dados, não scripts executáveis no GitHub Pages estático. Foram consultadas as revisões `0d4b073da96db8d015e50736d1552bbc7623224e` e `a926d5a76095ac0295a6612a9a54db7ffead2396`, respectivamente. Ainda não há serviço implantado nem integração com essas APIs.
+- As tabelas oficiais do PGDAS-D, regras de segmentação e testes oficiais correspondentes ainda não estão integrados. Não utilizar o mecanismo progressivo genérico como substituto.
+- A estimativa mensal do MEI geral de 2026 é separada da venda, limitada às premissas informadas e não verifica o enquadramento nem determina o valor devido. Caminhoneiro e situações especiais permanecem indisponíveis.
 
 ## Infraestrutura P0 implementada
 
@@ -12,7 +18,7 @@ O objetivo solicitado é uma estimativa orientativa por venda para MEI, Simples 
 - A simulação recebe dados separados de perfil, operação e período; cada componente registra fórmula, valores de entrada, base, regra/versão, fonte, vigência e arredondamento.
 - A resposta separa `operationAmount` de `allocatedPeriodAmount`. O rateio do período usa explicitamente o tributo e a receita do período informados, e não deve ser apresentado como imposto apurado isoladamente naquela venda.
 - A interface permite informar operação e período, escolhe um ano de comparação e mostra os componentes/rateios em separado. Os campos são persistidos somente no histórico local do navegador.
-- A trava de produção permanece desligada e a base pública continua vazia. Nenhuma alíquota real ou fórmula fiscal validada foi adicionada.
+- A trava de cálculos por venda permanece desligada e a base pública continua vazia. O módulo separado de DAS-MEI mensal usa valores de referência da Receita Federal para 2026, sem afirmar homologação fiscal.
 
 ## Decisões e modelagem pendentes
 

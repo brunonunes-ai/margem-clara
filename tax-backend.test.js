@@ -117,7 +117,7 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     const page = await pageResponse.text();
     assert.match(page, /<title>Calculadora Reforma Tributária \| Preço e margem gratuitos<\/title>/);
     assert.match(page, /Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado\./);
-    assert.match(page, /Cálculo tributário indisponível/);
+    assert.match(page, /Tributos por venda indisponíveis/);
     assert.doesNotMatch(page, /googlesyndication\.com|doubleclick\.net/);
     assert.equal(await fs.readFile(path.join(__dirname, "CNAME"), "utf8"), "calculadoranovareforma.com.br\n");
     assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/brasilapi\.com\.br/);
@@ -125,6 +125,10 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     const scriptResponse = await fetch(`${baseUrl}/cnpj-lookup.js`);
     assert.equal(scriptResponse.status, 200);
     assert.match(await scriptResponse.text(), /lookupCnpj/);
+
+    const meiResponse = await fetch(`${baseUrl}/das-mei-2026.js`);
+    assert.equal(meiResponse.status, 200);
+    assert.match(await meiResponse.text(), /estimateDasMei2026/);
 
     const historyResponse = await fetch(`${baseUrl}/premise-history.js`);
     assert.equal(historyResponse.status, 200);

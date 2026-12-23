@@ -2,7 +2,7 @@
   "datasetVersion": "0.1.0",
   "status": "no-approved-rules",
   "calculationEnabled": false,
-  "warning": "a base ainda não contém regras fiscais suficientes para estimar os tributos de MEI, Simples Nacional, Lucro Presumido ou Lucro Real.",
+  "warning": "a base ainda não contém regras fiscais suficientes para estimar tributos por venda nos regimes disponíveis.",
   "autopublish": false,
   "sources": [
     {
