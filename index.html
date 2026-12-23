@@ -169,7 +169,7 @@
     <div class="eyebrow">Portal de ferramentas gratuitas</div>
     <h1>Preço certo. Decisão clara.</h1>
     <p class="intro">Para MEIs, vendedores, comerciantes, prestadores de serviços, contadores e pequenos empresários. Compare preços, custos e margens antes dos tributos, sem assinatura ou cobrança.</p>
-    <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Cálculo tributário indisponível.</strong> A calculadora mostra a margem antes dos impostos. Ainda não há regras fiscais suficientes para estimar os tributos.</span></div>
+    <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Tributos por venda indisponíveis.</strong> A calculadora mostra a margem antes dos impostos. O DAS-MEI de 2026 pode ser estimado separadamente por mês nas condições informadas.</span></div>
 
     <div class="layout">
       <section class="card form-card" aria-labelledby="form-title">
@@ -412,6 +412,38 @@
           <div class="break-row"><span id="break-margin-future-label">Margem após tributos em 2027</span><strong id="break-net-margin-2027">—</strong></div>
         </div>
         <div class="callout"><span class="bulb" aria-hidden="true">i</span><span id="insight">O lucro líquido e a diferença tributária de 2027 aparecem quando houver regras aprovadas para os dois períodos.</span></div>
+        <div class="breakdown" aria-labelledby="das-mei-title">
+          <h3 id="das-mei-title">Estimativa mensal do DAS-MEI geral — 2026</h3>
+          <p class="hint">Valor fixo mensal, separado da venda. Não verifica o enquadramento nem calcula saldo a pagar, pagamentos já feitos, multas, juros ou situações especiais. Para gerar ou conferir a guia, consulte o PGMEI.</p>
+          <div class="field-grid" style="margin-top: 12px">
+            <div class="field">
+              <label for="mei-competence">Competência</label>
+              <input id="mei-competence" type="month" min="2026-01" max="2026-12">
+            </div>
+            <div class="field">
+              <label for="mei-active">Enquadrado como MEI na competência?</label>
+              <select id="mei-active"><option value="">Selecione</option><option value="yes">Sim</option><option value="no">Não ou não sei</option></select>
+            </div>
+            <div class="field full">
+              <label for="mei-activity">Incidência conforme suas atividades</label>
+              <select id="mei-activity">
+                <option value="">Selecione</option>
+                <option value="commerce">ICMS: comércio ou indústria</option>
+                <option value="service">ISS: serviços</option>
+                <option value="both">ICMS e ISS: comércio e serviços</option>
+                <option value="trucker">MEI caminhoneiro — não disponível</option>
+              </select>
+              <p class="hint">Confirme a incidência para suas atividades; esta calculadora não a determina pelo CNPJ ou CNAE.</p>
+            </div>
+            <div class="field full">
+              <label for="mei-ordinary">Não há isenção, remissão, afastamento ou outra situação especial aplicável?</label>
+              <select id="mei-ordinary"><option value="">Selecione</option><option value="yes">Confirmo que não há</option><option value="no">Há situação especial ou não sei</option></select>
+            </div>
+          </div>
+          <div class="history-actions"><button type="button" id="calculate-mei">Estimar DAS mensal</button></div>
+          <p class="hint" id="mei-result" role="status" aria-live="polite" style="white-space: pre-line">Informe as premissas para estimar.</p>
+          <p class="hint"><a href="https://www8.receita.fazenda.gov.br/SimplesNacional/Noticias/NoticiaCompleta.aspx?id=c3b2044c-ff97-432a-b33c-ecf2a3df6dc3" target="_blank" rel="noopener noreferrer">Fonte: Receita Federal — valores do DAS-MEI para 2026</a>.</p>
+        </div>
         <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Consulta orientativa.</strong> Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado.</span></div>
         <div class="impact-panel">
           <div class="impact-heading">
@@ -451,6 +483,7 @@
   </main>
   <script src="cnpj-lookup.js"></script>
   <script src="tax-engine.js"></script>
+  <script src="das-mei-2026.js"></script>
   <script src="premise-history.js"></script>
   <script>
     (() => {
@@ -957,6 +990,31 @@
       }
 
       inputs.forEach((input) => input.addEventListener(input.id === "comparison-year" ? "change" : "input", render));
+      for (const id of ["mei-competence", "mei-active", "mei-activity", "mei-ordinary"]) {
+        $(id).addEventListener("change", () => {
+          $("mei-result").textContent = "Premissas alteradas. Estime novamente o DAS mensal.";
+        });
+      }
+      $("calculate-mei").addEventListener("click", () => {
+        const result = DasMei2026.estimateDasMei2026({
+          competence: $("mei-competence").value,
+          meiActive: $("mei-active").value,
+          activity: $("mei-activity").value,
+          ordinarySituation: $("mei-ordinary").value
+        });
+        if (result.status !== "estimated") {
+          $("mei-result").textContent = `Cálculo indisponível: ${result.message}`;
+          return;
+        }
+        const components = result.components.map((component) =>
+          `${component.name}: ${fmt(component.amount)} (${component.formula})`).join("\n");
+        const activity = {
+          commerce: "ICMS",
+          service: "ISS",
+          both: "ICMS e ISS"
+        }[$("mei-activity").value];
+        $("mei-result").textContent = `Estimativa mensal para ${result.competence}: ${fmt(result.total)}\n${components}\nPremissas informadas: MEI geral ativo; incidência de ${activity}; sem isenção, remissão, afastamento ou outra situação especial.\nVersão: ${result.version}\nFundamento: ${result.legalReference}\nNão é valor devido nem substitui a consulta ao PGMEI.`;
+      });
       $("cnpj").addEventListener("input", handleCnpjInput);
       $("split-payment").addEventListener("change", render);
       for (const scenario of ["consumer", "reseller", "ecommerce"]) {
