@@ -115,7 +115,15 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     const pageResponse = await fetch(baseUrl);
     assert.equal(pageResponse.status, 200);
     const page = await pageResponse.text();
-    assert.match(page, /<title>Calculadora Reforma Tributária \| Preço e margem gratuitos<\/title>/);
+    assert.match(page, /<title>Calculadora Nova Reforma \| Preço certo\. Decisão clara\.<\/title>/);
+    assert.match(page, /<meta property="og:site_name" content="Calculadora Nova Reforma">/);
+    assert.match(page, /<meta name="twitter:card" content="summary">/);
+    assert.match(page, /id="margin-summary-price"/);
+    assert.match(page, /id="margin-summary-cost"/);
+    assert.match(page, /id="margin-summary-profit"/);
+    assert.match(page, /id="margin-summary-margin"/);
+    assert.match(page, /Informação tributária/);
+    assert.doesNotMatch(page, /Calculadora Reforma Tributária/);
     assert.match(page, /Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado\./);
     assert.match(page, /Tributos por venda indisponíveis/);
     assert.doesNotMatch(page, /https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/);
