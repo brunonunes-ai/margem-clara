@@ -4,10 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f6f2">
-  <meta name="description" content="Ferramenta gratuita para comparar preços, custos e margens antes dos tributos.">
-  <title>Calculadora Reforma Tributária | Preço e margem gratuitos</title>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6675017048254567"
-     crossorigin="anonymous"></script>
+  <meta name="description" content="Calculadora Nova Reforma: ferramenta gratuita para comparar preços, custos e margens antes dos tributos.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://calculadoranovareforma.com.br/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Calculadora Nova Reforma">
+  <meta property="og:title" content="Calculadora Nova Reforma — Preço certo. Decisão clara.">
+  <meta property="og:description" content="Compare preços, custos e margens antes dos tributos com uma ferramenta gratuita.">
+  <meta property="og:url" content="https://calculadoranovareforma.com.br/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Calculadora Nova Reforma — Preço certo. Decisão clara.">
+  <meta name="twitter:description" content="Compare preços, custos e margens antes dos tributos com uma ferramenta gratuita.">
+  <title>Calculadora Nova Reforma | Preço certo. Decisão clara.</title>
   <style>
     :root {
       color-scheme: light;
@@ -87,6 +96,13 @@
     .comparison-year { width: auto; height: 30px; margin-top: 7px; padding: 3px 8px; font-size: 11px; }
     .engine-status { margin: -5px 0 16px; padding: 10px 12px; color: #725d38; background: #fbf7ed; border: 1px solid #f0e8d7; border-radius: 10px; font-size: 11px; }
     .engine-status strong { color: #584725; }
+    .margin-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; padding: 12px; background: #f7faf6; border: 1px solid #e5eee5; border-radius: 13px; }
+    .margin-summary div { min-width: 0; padding: 10px; background: #fff; border: 1px solid #edf1eb; border-radius: 10px; }
+    .margin-summary span { display: block; color: #758078; font-size: 10px; line-height: 1.25; }
+    .margin-summary strong { display: block; margin-top: 5px; color: #36433a; font-size: clamp(14px, 2vw, 18px); line-height: 1.15; overflow-wrap: anywhere; }
+    .margin-summary div:last-child strong { color: var(--green); }
+    .breakdown-section-title { margin: 12px 0 4px; color: #4c5950; font-size: 10px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+    .tax-breakdown { margin-top: 10px; padding-top: 8px; border-top: 1px solid #e8ebe6; }
     .comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .scenario { min-width: 0; padding: 15px 13px; border: 1px solid var(--line); border-radius: 14px; text-align: left; cursor: pointer; }
     .scenario.primary { background: #f4f8f2; border-color: #e5eee3; }
@@ -153,6 +169,7 @@
       .scenario-head { font-size: 11px; }
       .profit { font-size: 24px; }
       .footer-note { flex-direction: column; gap: 5px; }
+      .margin-summary { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
@@ -163,7 +180,7 @@
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none"><path d="M5 17.5 10 12l3.2 3.2L20 7.5M14.8 7.5H20v5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </span>
-        Calculadora Reforma Tributária
+        Calculadora Nova Reforma
       </div>
       <span class="free-badge">Acesso gratuito</span>
     </header>
@@ -375,6 +392,12 @@
           </div>
         </div>
         <div class="engine-status" id="engine-status" role="status" aria-live="polite"><strong>Motor próprio:</strong> verificando dados fiscais.</div>
+        <section class="margin-summary" aria-label="Resumo da margem antes dos tributos">
+          <div><span>Preço de venda</span><strong id="margin-summary-price">R$ 50,00</strong></div>
+          <div><span>Custo total</span><strong id="margin-summary-cost">R$ 24,25</strong></div>
+          <div><span>Lucro estimado</span><strong id="margin-summary-profit">—</strong></div>
+          <div><span>Margem percentual</span><strong id="margin-summary-margin">—</strong></div>
+        </section>
         <div class="comparison">
           <article class="scenario primary" id="consumer-scenario" tabindex="0" role="button" aria-pressed="true">
             <div class="scenario-head"><span>Consumidor final</span><span class="scenario-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 5h2l2.2 10.1a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.4L21 9H7M10 20h.01M18 20h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
@@ -400,14 +423,21 @@
         </div>
 
         <div class="breakdown">
-          <h3 id="breakdown-title">Detalhamento — consumidor final</h3>
+          <h3 id="breakdown-title">Margem — consumidor final</h3>
+          <div class="breakdown-section-title">Resultado da margem</div>
           <div class="break-row"><span>Preço de venda</span><strong id="break-price">R$ 50,00</strong></div>
           <div class="break-row"><span id="direct-cost-line">Custo de compra</span><strong id="break-cost">− R$ 20,00</strong></div>
           <div class="break-row"><span>Outros custos</span><strong id="break-extra">− R$ 3,00</strong></div>
-          <div class="break-row"><span>Tributos da operação + rateio do período</span><strong id="break-tax">Aguardando regra</strong></div>
-          <div class="break-row"><span id="break-tax-future-label">Tributos em 2027</span><strong id="break-tax-2027">Aguardando regra</strong></div>
           <div class="break-row"><span>Taxa da maquininha</span><strong id="break-machine">− R$ 1,25</strong></div>
           <div class="break-row" id="ecommerce-fee-row" hidden><span>Taxa do e-commerce</span><strong id="break-ecommerce">− R$ 6,60</strong></div>
+          <div class="break-row total"><span>Custo total</span><strong id="break-cost-total">R$ 24,25</strong></div>
+          <div class="break-row total"><span>Lucro estimado antes dos tributos</span><strong id="margin-profit-before">—</strong></div>
+          <div class="break-row"><span>Margem percentual antes dos tributos</span><strong id="margin-percent-before">—</strong></div>
+          <div class="tax-breakdown">
+            <div class="breakdown-section-title">Informação tributária</div>
+            <div class="break-row"><span>Tributos da operação + rateio do período</span><strong id="break-tax">Cálculo indisponível</strong></div>
+            <div class="break-row"><span id="break-tax-future-label">Tributos em 2027</span><strong id="break-tax-2027">Cálculo indisponível</strong></div>
+          </div>
           <div class="break-row total"><span>Contribuição após tributos atuais</span><strong id="break-profit">—</strong></div>
           <div class="break-row"><span>Margem após tributos atuais</span><strong id="break-net-margin">—</strong></div>
           <div class="break-row total"><span id="break-profit-future-label">Contribuição após tributos em 2027</span><strong id="break-profit-2027">—</strong></div>
@@ -481,8 +511,9 @@
         <p class="disclaimer">Simulação ilustrativa, não substitui apuração fiscal. O tratamento tributário pode variar conforme regime, atividade, produto/serviço, classificação fiscal, estado, operação e regras vigentes. Confirme as premissas com seu contador.</p>
       </section>
     </div>
-    <div class="footer-note"><span>Calculadora Reforma Tributária · acesso gratuito · estimativas fiscais em desenvolvimento</span><a href="#form-title" id="reset-link">Restaurar exemplo</a></div>
+    <div class="footer-note"><span>Calculadora Nova Reforma · acesso gratuito · estimativas fiscais em desenvolvimento</span><span><a href="/privacidade.html">Política de Privacidade</a> · <a href="#form-title" id="reset-link">Restaurar exemplo</a></span></div>
   </main>
+  <script src="consent.js"></script>
   <script src="cnpj-lookup.js"></script>
   <script src="tax-engine.js"></script>
   <script src="das-mei-2026.js"></script>
@@ -541,15 +572,23 @@
         }
         const current = scenarios[selectedScenario];
         const scenarioName = { consumer: "consumidor final", reseller: "revenda (B2B)", ecommerce: "e-commerce" }[selectedScenario];
-        $("breakdown-title").textContent = `Detalhamento — ${scenarioName}`;
+        const totalCost = current.cost + current.extra + current.machineFee + current.ecommerceFee;
+        $("margin-summary-price").textContent = fmt(current.price);
+        $("margin-summary-cost").textContent = fmt(totalCost);
+        $("margin-summary-profit").textContent = fmt(current.contribution);
+        $("margin-summary-margin").textContent = pct(current.margin);
+        $("breakdown-title").textContent = `Margem — ${scenarioName}`;
         $("break-price").textContent = fmt(current.price);
         $("break-cost").textContent = `− ${fmt(current.cost)}`;
         $("break-extra").textContent = `− ${fmt(current.extra)}`;
-        $("break-tax").textContent = "Calculando...";
-        $("break-tax-2027").textContent = "Calculando...";
         $("break-machine").textContent = `− ${fmt(current.machineFee)}`;
         $("break-ecommerce").textContent = `− ${fmt(current.ecommerceFee)}`;
         $("ecommerce-fee-row").hidden = selectedScenario !== "ecommerce";
+        $("break-cost-total").textContent = fmt(totalCost);
+        $("margin-profit-before").textContent = fmt(current.contribution);
+        $("margin-percent-before").textContent = pct(current.margin);
+        $("break-tax").textContent = "Cálculo indisponível";
+        $("break-tax-2027").textContent = "Cálculo indisponível";
         $("break-profit").textContent = "Calculando...";
         $("break-net-margin").textContent = "Calculando...";
         $("break-profit-2027").textContent = "Calculando...";

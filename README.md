@@ -1,4 +1,4 @@
-# Calculadora Reforma Tributária — portal gratuito de preço e margem
+# Calculadora Nova Reforma — portal gratuito de preço e margem
 
 O acesso às calculadoras é gratuito, sem assinatura ou cobrança. O portal é voltado a MEIs, vendedores, comerciantes, prestadores de serviços, contadores e pequenos empresários. A calculadora de margem mostra valores **antes dos tributos**. Uma estimativa mensal separada do DAS-MEI geral de 2026 está disponível apenas nas condições informadas, sem homologação.
 
