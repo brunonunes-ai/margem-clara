@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tax-engine.test.js tax-backend.test.js cnpj-lookup.test.js premise-history.test.js das-mei-2026.test.js"
+    "test": "node --test tax-engine.test.js tax-backend.test.js cnpj-lookup.test.js premise-history.test.js das-mei-2026.test.js rtc-integration/gateway.test.js",
+    "test:rtc-official": "node --test rtc-integration/official-integration.test.js"
   },
   "dependencies": {
     "pdf-parse": "^1.1.1"
