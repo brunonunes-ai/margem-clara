@@ -3,7 +3,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { calculateSale, comparePeriods, publishRule } = require("./tax-engine");
+const { calculateSale, comparePeriods, isISODate, publishRule } = require("./tax-engine");
 const pdfParse = require("pdf-parse");
 
 const MAX_SOURCE_BYTES = 4 * 1024 * 1024;
@@ -170,28 +170,39 @@ function validateRuleCases(rule, testCases) {
   for (const [index, testCase] of testCases.entries()) {
     if (
       !testCase ||
-      !Number.isFinite(testCase.grossSale) ||
-      !Number.isFinite(testCase.expectedRatePercent) ||
-      !Number.isFinite(testCase.expectedAmount) ||
-      typeof testCase.date !== "string" ||
-      !testCase.profile
+      !testCase.operation ||
+      !Array.isArray(testCase.expectedComponents) ||
+      testCase.expectedComponents.length === 0 ||
+      !isISODate(testCase.date) ||
+      !testCase.profile ||
+      typeof testCase.profile !== "object"
     ) {
       return { passed: false, error: `Caso de teste ${index + 1} incompleto.` };
     }
     const result = calculateSale({
-      grossSale: testCase.grossSale,
+      grossSale: testCase.operation.grossSale,
+      operation: testCase.operation,
+      period: testCase.period || {},
       profile: testCase.profile,
       rules: [rule],
       date: testCase.date
     });
-    if (
-      result.status !== "calculated" ||
-      Math.abs(result.ratePercent - testCase.expectedRatePercent) > 0.000001 ||
-      Math.abs(result.amount - testCase.expectedAmount) > 0.01
-    ) {
+    const expectedComponents = testCase.expectedComponents;
+    const actualByTax = new Map((result.status === "calculated" ? result.components : [])
+      .map((component) => [component.tax, component]));
+    const matchesExpected = result.status === "calculated" &&
+      expectedComponents.length === actualByTax.size &&
+      expectedComponents.every((expected) => {
+        const actual = actualByTax.get(expected.tax);
+        return actual &&
+          Number.isFinite(expected.amount) &&
+          Math.abs(actual.amount - expected.amount) <= 0.01 &&
+          actual.componentType === expected.componentType;
+      });
+    if (!matchesExpected) {
       return {
         passed: false,
-        error: `Caso de teste ${index + 1} não passou; esperado ${testCase.expectedRatePercent}% / ${testCase.expectedAmount}, resultado ${result.status === "calculated" ? `${result.ratePercent}% / ${result.amount}` : result.status}.`
+        error: `Caso de teste ${index + 1} não passou; esperado ${expectedComponents.map((component) => `${component.tax}=${component.amount}`).join(", ")}, resultado ${result.status === "calculated" ? result.components.map((component) => `${component.tax}=${component.amount}`).join(", ") : result.status}.`
       };
     }
   }
@@ -268,7 +279,7 @@ function createTaxBackend(options = {}) {
         "Proponha regras em JSON para revisão humana; não as publique.",
         "Para fonte de comparação Sebrae, não proponha regras fiscais.",
         "Responda exclusivamente como JSON com summary (string), changes (array) e proposals (array).",
-        "Cada proposta deve usar id, version, tax, scope, calculation, effectiveFrom, effectiveTo e source. Se faltar algum dado legal, retorne-a em changes como pendência e não crie a regra."
+        "Cada proposta deve incluir id, version, tax específico, scope por regime e operação, requiredInputs, calculation, effectiveFrom, effectiveTo e source. Não use regime ANY. Tipos suportados: operation_rate (base gross_sale ou net_sale, ratePercent e rounding {mode: half-up, scale}); effective_revenue_rate (base, brackets com upTo, nominalRatePercent e deductionAmount, rounding); period_allocation (base, allocationMethod gross_revenue_share, periodType month/quarter/year, rounding). Não invente rates, faixas, bases ou períodos; se a fonte não trouxer os dados completos, registre a lacuna em changes e não proponha a regra."
       ].join(" "),
       text: document.text.slice(0, MAX_AI_TEXT_CHARS)
     };
@@ -617,14 +628,17 @@ function createTaxBackend(options = {}) {
       } catch (error) {
         return jsonResponse(response, error.status || 400, { error: error.message });
       }
-      const date = now().toISOString().slice(0, 10);
+      const currentDate = body.operation?.date || body.date;
       const result = comparePeriods({
         grossSale: body.grossSale,
+        operation: body.operation,
+        period: body.period,
         profile: body.profile,
         currentRules: calculationsEnabled ? state.rules : [],
         futureRules: calculationsEnabled ? state.rules : [],
-        currentDate: date,
-        futureDate: "2027-01-01"
+        currentDate,
+        futureDate: body.comparisonDate || "2027-01-01",
+        datasetVersion: state.datasetVersion
       });
       return jsonResponse(response, 200, result);
     }

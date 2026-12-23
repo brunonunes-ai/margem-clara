@@ -2,7 +2,7 @@
   "datasetVersion": "0.1.0",
   "status": "no-approved-rules",
   "calculationEnabled": false,
-  "warning": "Cálculos tributários desativados até revisão contábil dos modelos para Simples Nacional, Lucro Presumido e Lucro Real. Nenhuma alíquota foi estimada.",
+  "warning": "Cálculos tributários desativados até revisão contábil dos modelos para MEI, Simples Nacional, Lucro Presumido e Lucro Real. Nenhuma alíquota foi estimada.",
   "autopublish": false,
   "sources": [
     {
