@@ -1,4 +1,21 @@
-# Calculadora da Reforma Tributária — protótipo com monitor tributário
+# Margem Clara — portal gratuito de preço e margem
+
+O acesso às calculadoras é gratuito, sem assinatura ou cobrança. O portal é voltado a MEIs, vendedores, comerciantes, prestadores de serviços, contadores e pequenos empresários. A calculadora atual mostra margens **antes dos tributos**; cálculos fiscais ainda não estão validados ou ativados.
+
+## Publicidade e patrocínios
+
+O modelo pretendido é financiar o acesso gratuito com Google AdSense, banners comerciais e patrocínios. **Nenhum anúncio ou script de publicidade está ativo**; ainda não há sistema de banners ou cadastro de patrocinadores.
+
+O ID público de editor informado para o AdSense é `pub-6675017048254567` (identificador do script: `ca-pub-6675017048254567`). A opção pretendida é usar anúncios automáticos. Antes de ativá-los:
+
+1. Verificar no AdSense a aprovação do site e configurar os anúncios automáticos; ter uma conta aprovada não garante aprovação de cada site.
+2. Elaborar e publicar uma política de privacidade verdadeira para o portal, incluindo a consulta de CNPJ à BrasilAPI, o armazenamento local e os provedores de publicidade. Definir o contato responsável e revisar as exigências legais aplicáveis.
+3. Configurar a gestão de consentimento aplicável. Para anúncios personalizados no EEE, Reino Unido e Suíça, o Google exige uma CMP certificada integrada ao TCF. Validar também as exigências aplicáveis ao público brasileiro; não tratar uma mensagem informal como substituta da solução exigida.
+4. Conferir os riscos de carregar scripts de terceiros em uma página que recebe dados de CNPJ, custos e preços. Não enviar esses valores aos anunciantes; o código de terceiros pode acessar a página e exige revisão de segurança e privacidade.
+5. Se o Google exigir `ads.txt`, verificar sua disponibilização na **raiz do domínio**. A publicação atual usa `brunonunes-ai.github.io/margem-clara/`; um arquivo apenas dentro de `/margem-clara/` não corresponde a `/ads.txt` na raiz. Verificar a propriedade e as opções de publicação do domínio ou usar um domínio próprio.
+6. Somente após essas etapas, inserir o código oficial de anúncios automáticos fornecido pela conta e atualizar/testar a política de segurança de conteúdo quando houver uso do servidor Node.js.
+
+Referências: [anúncios automáticos](https://support.google.com/adsense/answer/9261307?hl=pt-BR), [ads.txt](https://support.google.com/adsense/answer/12171612?hl=pt-BR), [requisitos de consentimento](https://support.google.com/adsense/answer/13554116) e [política de privacidade para anúncios](https://support.google.com/adsense/answer/1348695).
 
 ## Executar localmente
 
