@@ -559,6 +559,7 @@ function createTaxBackend(options = {}) {
       ["/", ["index.html", "text/html; charset=utf-8"]],
       ["/index.html", ["index.html", "text/html; charset=utf-8"]],
       ["/margem-clara.html", ["index.html", "text/html; charset=utf-8"]],
+      ["/vegas-tech-banner.css", ["vegas-tech-banner.css", "text/css; charset=utf-8"]],
       ["/tax-engine.js", ["tax-engine.js", "text/javascript; charset=utf-8"]],
       ["/das-mei-2026.js", ["das-mei-2026.js", "text/javascript; charset=utf-8"]],
       ["/cnpj-lookup.js", ["cnpj-lookup.js", "text/javascript; charset=utf-8"]],
