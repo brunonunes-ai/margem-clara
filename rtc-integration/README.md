@@ -1,16 +1,16 @@
 # Integração RTC: laboratório local
 
-**Situação:** protótipo local de homologação, sem integração ao site público e sem autorização para uso em produção. Na branch de desenvolvimento, o nome de exibição foi atualizado e a calculadora de margem preservada. O formulário experimental cobre somente um item de regime regular, sem Imposto Seletivo ou grupos especiais, e não há consulta de classificações, hospedagem pública nem homologação. Os exemplos testados não habilitam cenários tributários para usuários.
+**Situação:** módulo experimental de homologação, sem integração ao site público e sem autorização para uso em produção. O formulário cobre um item do regime regular, sem Imposto Seletivo ou grupos especiais. Não há hospedagem externa nem homologação contábil; os exemplos testados não habilitam automaticamente todas as classificações.
 
 ## Arquitetura e versões
 
-GitHub Pages (site estático) → **futura API pública segura** → motores oficiais em rede privada → bancos SQLite somente leitura. O arquivo `gateway.js` implementa apenas uma ponte de laboratório: aceita requisições em `127.0.0.1`, encaminha para duas portas locais fixas e não permite acesso do site público. Não executa Java no Pages, não persiste operações e não possui endpoints de administração. Não é a API pública segura.
+GitHub Pages (site estático) → borda HTTPS (`public-edge.js`) → gateway local (`gateway.js`) → motor oficial em rede privada → SQLite somente leitura. A borda e a infraestrutura externa **não foram implantadas ou homologadas**. O gateway escuta apenas `127.0.0.1`, encaminha para portas locais fixas, não persiste operações e não executa Java no Pages. Sua rota interna do Simples existe para regressão anterior, mas a borda HTTPS só admite a rota do regime regular.
 
 | Componente | Referência testada | Dependências |
 |---|---|---|
 | [Regime regular](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular) | commit `0d4b073da96db8d015e50736d1552bbc7623224e`, aplicação 1.7.3 | Java 25, Maven Wrapper, Spring Boot, SQLite, Flyway |
 | [Simples Nacional](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional) | commit `a926d5a76095ac0295a6612a9a54db7ffead2396`, aplicação 1.0.2 | Java 25, Maven Wrapper, Spring Boot, SQLite, Flyway do regime regular |
-| Gateway de laboratório | Node.js 18 ou superior | módulos nativos do Node; sem dependências adicionais |
+| Gateway e borda experimental | Node.js 18 ou superior | módulos nativos do Node; OpenSSL necessário para os testes TLS |
 
 A base gerada com essas migrações informou `V0074`. As versões e as tabelas mudam: reproduzir os testes antes de atualizar os commits ou os dados, e guardar as versões retornadas em cada cálculo.
 
@@ -63,27 +63,51 @@ RTC_REGULAR_PORT=18080 RTC_SIMPLES_PORT=18082 node rtc-integration/gateway.js
 
 `test:rtc-official` exige essas duas portas e as versões fixadas acima. Com os três processos ativos, acesse **somente localmente** `http://127.0.0.1:4188/homologacao`. A raiz `/` serve a calculadora de margem; a tela experimental é separada e não está vinculada ao site público. Não use dados reais no laboratório. Interrompa os três processos ao terminar. Os exemplos de teste são sintéticos e não são recomendações de classificação fiscal.
 
+### Borda HTTPS experimental
+
+Para ensaio isolado, após iniciar gateway e motor, forneça certificado e chave obtidos fora do repositório, e uma origem HTTPS exata de homologação sob seu controle:
+
+```sh
+RTC_MODE=staging \
+RTC_ALLOWED_ORIGIN=https://homologacao.example.com \
+RTC_TLS_KEY=/caminho/privado/chave.pem \
+RTC_TLS_CERT=/caminho/privado/certificado.pem \
+RTC_GATEWAY_PORT=4188 \
+node rtc-integration/public-edge.js
+```
+
+O exemplo não cria domínios ou certificados. A borda escuta `127.0.0.1:8443` por padrão; não exponha o gateway, o motor, a porta de métricas ou o banco. Para a tela hospedada em uma origem HTTPS de homologação, `rtc-api-origin` em `homologacao.html` deve conter a origem HTTPS exata da borda, sem caminho; o valor vazio usa a mesma origem e serve ao laboratório local. Ajustes de DNS, certificado confiável, CSP e infraestrutura dependem do provedor. `RTC_MODE=production` exige exatamente a origem `https://calculadoranovareforma.com.br`; staging rejeita essa origem. Configurar modo de produção **não autoriza a publicação**.
+
+A borda limita a API à rota regular e a um item com campos permitidos, rejeita dados extras e conteúdo não JSON, permite CORS apenas à origem configurada e limita requisições POST por endereço de conexão (30/minuto por processo), tamanho e concorrência. Não confia em `X-Forwarded-For`, não registra corpos ou cabeçalhos e não mantém credenciais em código. A chave TLS deve ser guardada com permissões restritas e provisionada separadamente por ambiente. A borda pode ser configurada para escutar outro endereço com `RTC_LISTEN_HOST`; isso não substitui firewall, controle de tráfego da plataforma, isolamento nem revisão independente.
+
+O corpo aceito pela borda é `{ "operacao": <objeto no contrato oficial>, "premissas": { "destinoLocalTributario": true, "semISOuGruposEspeciais": true } }`. As duas confirmações devem ser fornecidas explicitamente; a borda não verifica sua veracidade. O gateway interno recebe somente `operacao`. O formulário gera o invólucro quando uma origem HTTPS externa está configurada e envia o contrato direto no laboratório local.
+
+**Limitações importantes:** o limite é local a cada processo, perde contagem ao reiniciar e, atrás de proxy, pode enxergar apenas o endereço do proxy; não é proteção distribuída contra abuso. CORS não autentica clientes. Preflights não são limitados pela borda. A política de logs e os endpoints do motor e da plataforma ainda devem ser auditados. A configuração de rede, a proteção contra acesso direto, a renovação TLS, os cabeçalhos reais e a resiliência sob carga ainda não foram verificados.
+
 ## Contrato local e interpretação
 
 `POST /api/rtc/regime-regular` e `POST /api/rtc/simples-nacional` recebem um objeto JSON no contrato oficial correspondente. O gateway retorna o mesmo status HTTP e `{ versaoAplicacao, versaoBase, avisoDadosSimulados, resultado }`; `resultado` preserva o objeto do motor, inclusive erros. A ausência de cabeçalho resulta em `null`. Não são inseridas alíquotas, classificações nem resultados. O contrato do motor está no OpenAPI de cada aplicação; o endpoint não assistido é usado no Simples.
 
 HTTP 200 não garante que todos os itens foram calculados: preservar individualmente `CALCULADO`, `CALCULO_SIMULADO`, `INCONSISTENCIA_ENTRADA`, `NAO_IMPLEMENTADO`, `FALHA_TECNICA` e, no Simples, `NAO_CALCULADO`. Os totais podem conter apenas itens calculados. Faltas ou falhas devem ser exibidas ao usuário, não convertidas em zero ou sucesso. O resultado deve ser apresentado por tributo, com competência, versões, premissas, memória e fundamentos retornados, sem afirmá-lo como valor definitivamente devido. A mensagem obrigatória é: “Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado.”
 
-No ensaio local, as suítes oficiais passaram com Java 25: regular 1.314 testes, 10 ignorados; Simples 376 testes. O teste `official-integration.test.js` cobre exemplos oficiais: operação regular de 2026 com memória de cálculo `Art. 125`, operação de 2027 com serviço simulado e item inconsistente, e operação Simples de 2027 com estado `NAO_CALCULADO`/`REGIME_SOMENTE_RECEITA`. Também exercita a entrada e saída do formulário com os exemplos de produto e serviço. As alíquotas do exemplo de 2027 são dados fictícios explicitamente informados no teste, não valores presumidos pela aplicação. Isso não valida a legislação integral nem substitui testes para cada cenário e estado antes da publicação.
+O usuário informa separadamente valor, base e destino, confirmando que o destino corresponde à localidade tributária aplicável. Se não corresponder, o cenário é bloqueado: o contrato regular recebe uma única localidade e não permite inferir essa equivalência. A base e a elegibilidade não são apuradas ou verificadas pelo formulário. Em 2026 o motor utiliza sua base de alíquotas; em 2027 exige alíquotas informadas e identifica o resultado como simulado, sem atestar que sejam oficiais. A aplicação valida o formato dos códigos e a compatibilidade do prefixo IBGE com a UF; o motor verifica a existência e os vínculos fiscais. Grupos de resposta não suportados, ausência de memória, divergência na base ou componentes incompletos impedem a apresentação do total. A soma usa centavos inteiros e cobre **somente CBS e IBS estadual e municipal**, não todos os tributos da operação.
+
+No ensaio local anterior, as suítes oficiais passaram com Java 25: regular 1.314 testes, 10 ignorados; Simples 376 testes. `official-integration.test.js` testa o motor regular e mantém a regressão anterior do Simples, sem habilitá-lo. Os exemplos sintéticos incluem produto de 2026 com `Art. 125`, serviço de 2027 com `Art. 129`, classificação inconsistente e estado `NAO_CALCULADO` do Simples. As alíquotas do exemplo de 2027 são valores fictícios explicitamente informados. Isso não valida a legislação integral nem substitui testes para cada cenário e estado antes da publicação.
 
 ### Relatório desta etapa
 
-- `npm test`: 50 testes passaram; inclui validação de entrada, estados incompletos, arredondamento da soma em centavos e verificações de isolamento do gateway. `npm run test:rtc-official`: passou com os dois serviços locais e as versões acima.
-- Navegador em 375 × 812: formulário de serviço de 2027 consultou o motor, exibiu o estado simulado e os componentes esperados; alteração de campo invalidou o resultado. A calculadora de margem foi exibida sem rolagem horizontal nessa largura. Isso não cobre todos os navegadores ou dispositivos.
-- O gateway rejeita origens estranhas e rotas não previstas, limita tamanhos e chamadas simultâneas e usa apenas endereços locais fixos. Não aceita o domínio público, não possui rate limiting por cliente, TLS, proteção de produção nem validação completa dos contratos. Não foi realizado pentest ou teste de carga.
-- As ferramentas automatizadas específicas de revisão de código, CodeQL e varredura de segredos não estavam disponíveis nesta sessão. Não há aprovação de segurança. A verificação de HTTPS público, CORS de produção e isolamento da hospedagem depende de infraestrutura ainda não criada.
+- `npm test`: 53 testes passaram, incluindo dados inválidos, centavos, indisponibilidade, CORS, limite de requisições, redirecionamentos e remoção de detalhes de falha técnica. `npm run test:rtc-official` passou com os motores locais, incluindo borda HTTPS → gateway → motor regular.
+- Os testes HTTPS usaram certificado efêmero autossinado e desativaram a verificação de confiança **somente no cliente de teste**. Não comprovam certificado público, cadeia de confiança nem implantação segura.
+- Navegador em 375 × 812: serviço de 2027 retornou CBS R$ 42,24, IBS estadual R$ 0,24 e municipal R$ 0,24, com estado simulado e memória `Art. 129`; NCM incompatível retornou `INCONSISTENCIA_ENTRADA` sem total. Em 1280 × 900, produto de 2026 retornou componentes de R$ 0,00 e memória `Art. 125`. Com o motor interrompido, a tela informou indisponibilidade sem exibir resultados anteriores. Não houve rolagem horizontal nas duas larguras. Não cobre todos os dispositivos ou navegadores.
+- Não houve pentest, teste de carga ou revisão independente. As ferramentas específicas de revisão de código, CodeQL e varredura de segredos não estavam disponíveis; a busca limitada por padrões evidentes não equivale a uma varredura. Não há aprovação de segurança.
 
 ## Checklist para disponibilização
 
-- [ ] Completar formulários de produtos e serviços para ambos os motores, origem, destino e natureza da operação; determinar explicitamente a localidade usada pelo motor conforme cada cenário, sem inferi-la. Integrar consultas oficiais de NCM/NBS, CST, cClassTrib e atividades do Simples, e testes para cada cenário disponibilizado. A tela atual exige confirmação da base e do enquadramento, mas não os verifica.
-- [ ] Expandir a apresentação por tributo e “Entenda seu cálculo” para todas as estruturas oficiais, incluindo Imposto Seletivo, memória e fundamentos quando presentes; distinguir estados simulados, parciais e falhas. Não calcular IRPJ/CSLL do Lucro Real por venda sem dados suficientes.
-- [ ] Projetar e testar API pública com HTTPS, CORS restrito ao domínio autorizado, controle de tráfego, limites, tratamento de dados e segredos, observabilidade sem dados sensíveis e proteção contra abuso. Manter motores, SQLite, métricas e endpoints administrativos em rede privada. Não expor diretamente este gateway ou os serviços Java.
-- [ ] Fixar imagens e dependências, automatizar geração e atualização versionada dos bancos, testes oficiais e testes de integração; medir CPU, memória, latência e custos.
-- [ ] Executar verificações de segurança independentes, testes completos de dispositivos e navegadores e homologação técnica. Fazer implantação progressiva com reversão, verificando o site existente e mantendo módulos não testados desligados.
+- [ ] Ampliar e validar cobertura de classificações, exceções e estados do regime regular; integrar consulta oficial de NCM/NBS, CST e cClassTrib. Os códigos e o enquadramento do usuário ainda precisam de verificação.
+- [ ] Definir política para localização tributária quando não coincide com o destino, e validar juridicamente premissas e bases suportadas. Cenários especiais e Imposto Seletivo continuam bloqueados; o Simples não está habilitado.
+- [ ] Provisionar hospedagem de homologação isolada, certificado confiável, domínio e secrets; verificar HTTPS, CORS, CSP, portas, renovação de certificado, logs, rate limiting distribuído e proteção contra abuso na infraestrutura real.
+- [ ] Executar CodeQL, varredura de segredos, revisão independente e testes de carga e segurança; testar mais dispositivos e navegadores.
+- [ ] Automatizar atualização versionada das bases, suítes oficiais e testes de integração; medir CPU, memória, latência e custos. A interface recusa versões diferentes de aplicação `1.7.3` e base `V0074` até revalidação.
+- [ ] Após homologação técnica, preparar implantação controlada e reversão, sem alterar o site público até autorização. Não declarar homologação contábil inexistente.
 
 **Custos:** o [Render](https://render.com/pricing) anuncia instâncias de 512 MB a partir de US$ 7/mês. Três instâncias desse preço seriam US$ 21/mês de computação como exemplo, não uma oferta dimensionada: não foi verificado se 512 MB atende a cada motor, nem foram incluídos armazenamento, tráfego, impostos, disponibilidade ou outros serviços. O Pages continua estático; hospedagem gratuita para esta arquitetura e custo final ainda não foram comprovados.

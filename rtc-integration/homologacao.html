@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="rtc-api-origin" content="">
   <title>Homologação local | Calculadora Nova Reforma</title>
   <style>
     * { box-sizing: border-box; }
@@ -38,14 +39,15 @@
         <label>Fuso da operação
           <select name="offset" required><option value="">Selecione</option><option>-02:00</option><option>-03:00</option><option>-04:00</option><option>-05:00</option></select>
         </label>
-        <label>UF aplicável ao cálculo<input name="uf" pattern="[A-Z]{2}" maxlength="2" required></label>
-        <label>Código IBGE do município aplicável<input name="municipio" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" required></label>
+        <label>UF de destino<input name="uf" pattern="[A-Z]{2}" maxlength="2" required></label>
+        <label>Código IBGE do município de destino<input name="municipio" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" required></label>
         <label>NCM do produto ou NBS do serviço<input name="code" inputmode="numeric" required></label>
         <label>CST de IBS/CBS<input name="cst" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" required></label>
         <label>cClassTrib<input name="classification" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
         <label>Valor da operação em reais<input name="value" inputmode="decimal" placeholder="Ex.: 1000.00" required></label>
         <label>Base de cálculo IBS/CBS em reais<input name="base" inputmode="decimal" placeholder="Ex.: 1000.00" required></label>
       </div>
+      <p>Em 2026, o motor consulta as alíquotas de referência em sua base. Em 2027, exige alíquotas nominais informadas por você; o resultado é simulado e não confirma que sejam oficiais ou aplicáveis.</p>
       <div id="rtc-rates" hidden>
         <p>Para 2027, informe as alíquotas nominais em pontos percentuais. O motor identifica o resultado como simulado.</p>
         <div class="grid">
@@ -54,13 +56,16 @@
           <label>IBS municipal (%)<input name="cityRate" inputmode="decimal"></label>
         </div>
       </div>
-      <p>Os códigos, a base e a localidade devem ser definidos por quem conhece a operação. O formulário não determina a natureza, origem ou destino nem verifica a elegibilidade de benefícios.</p>
+      <p>Os códigos, a base e a localidade devem ser definidos por quem conhece a operação. O destino nem sempre é a localidade tributária aplicável; quando não for, este formulário não suporta o cenário. O motor valida a existência do município e a classificação. Não verificamos a elegibilidade de benefícios.</p>
+      <label><input type="checkbox" name="destinationConfirmed"> Confirmo que o destino informado é a localidade tributária aplicável a esta operação.</label>
       <label><input type="checkbox" name="confirmed"> Confirmo que a base, a classificação e a localidade são aplicáveis e que a operação não exige Imposto Seletivo ou grupos especiais.</label>
       <button type="submit">Consultar motor local</button>
     </form>
     <section class="card" aria-labelledby="rtc-result-title">
       <h2 id="rtc-result-title">Resultado e memória de cálculo</h2>
       <div id="rtc-result" role="status" aria-live="polite">Informe os dados para consultar.</div>
+      <h3>Entenda seu cálculo</h3>
+      <div id="rtc-explanation" style="white-space: pre-wrap; overflow-wrap: anywhere"></div>
     </section>
   </main>
   <script src="/rtc-ui.js"></script>

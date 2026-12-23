@@ -4,6 +4,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createGateway } = require("./gateway");
 const { operation, result } = require("./ui");
+const { createPublicEdge } = require("./public-edge");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const https = require("node:https");
+const { execFileSync } = require("node:child_process");
 
 test("passes documented examples through the actual official offline engines", async () => {
   const gateway = createGateway({ regularPort: 18080, simplesPort: 18082 });
@@ -51,7 +57,7 @@ test("passes documented examples through the actual official offline engines", a
     const formFields = {
       regime: "regular", kind: "servico", datetime: "2027-03-10T10:00", offset: "-03:00",
       uf: "RS", municipio: "4314902", code: "122011200", cst: "200", classification: "200028",
-      value: "1200.00", base: "1200.00", cbs: "8.8", ufRate: "0.05", cityRate: "0.05", confirmed: true
+      value: "1200.00", base: "1200.00", cbs: "8.8", ufRate: "0.05", cityRate: "0.05", confirmed: true, destinationConfirmed: true
     };
     const fromForm = await simulate("regime-regular", operation(formFields));
     const displayed = result(fromForm, formFields);
@@ -64,6 +70,38 @@ test("passes documented examples through the actual official offline engines", a
     const product = await simulate("regime-regular", operation(productFields));
     assert.match(result(product, productFields), /CBS: R\$ 0\.00; IBS estadual: R\$ 0\.00; IBS municipal: R\$ 0\.00/);
     assert.match(result(product, productFields), /Art\. 125/);
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rtc-e2e-tls-"));
+    const keyFile = path.join(dir, "test-key.pem");
+    const certFile = path.join(dir, "test-cert.pem");
+    let edge;
+    try {
+      execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+        "-subj", "/CN=localhost", "-keyout", keyFile, "-out", certFile], { stdio: "ignore" });
+      edge = createPublicEdge({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile),
+        origin: "https://calculadoranovareforma.com.br", gatewayPort: gateway.address().port });
+      await new Promise((resolve) => edge.listen(0, "127.0.0.1", resolve));
+      const secureResult = await new Promise((resolve, reject) => {
+        const request = https.request({ host: "127.0.0.1", port: edge.address().port,
+          path: "/api/rtc/regime-regular", method: "POST", rejectUnauthorized: false,
+          headers: { origin: "https://calculadoranovareforma.com.br", "content-type": "application/json" } }, (response) => {
+          const chunks = [];
+          response.on("data", (chunk) => chunks.push(chunk));
+          response.on("end", () => {
+            try { assert.equal(response.statusCode, 200); resolve(JSON.parse(Buffer.concat(chunks).toString())); }
+            catch (error) { reject(error); }
+          });
+        });
+        request.on("error", reject);
+        request.end(JSON.stringify({ operacao: operation(formFields),
+          premissas: { destinoLocalTributario: true, semISOuGruposEspeciais: true } }));
+      });
+      assert.match(result(secureResult, formFields), /Soma destes componentes: R\$ 42\.72/);
+    } finally {
+      if (edge) { edge.closeAllConnections(); await new Promise((resolve) => edge.close(resolve)); }
+      for (const file of [keyFile, certFile]) if (fs.existsSync(file)) fs.unlinkSync(file);
+      fs.rmdirSync(dir);
+    }
 
     const simples = await simulate("simples-nacional", {
       id: "teste", versao: "3.0.0", data: "2027-03-15", tpDoc: "55", CRT: "1",
