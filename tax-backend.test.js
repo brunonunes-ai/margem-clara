@@ -118,7 +118,9 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.match(page, /<title>Calculadora Reforma Tributária \| Preço e margem gratuitos<\/title>/);
     assert.match(page, /Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado\./);
     assert.match(page, /Tributos por venda indisponíveis/);
-    assert.doesNotMatch(page, /googlesyndication\.com|doubleclick\.net/);
+    const adsenseScripts = page.match(/https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-6675017048254567/g) || [];
+    assert.equal(adsenseScripts.length, 1);
+    assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/pagead2\.googlesyndication\.com/);
     assert.equal(await fs.readFile(path.join(__dirname, "CNAME"), "utf8"), "calculadoranovareforma.com.br\n");
     assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/brasilapi\.com\.br/);
 
@@ -139,6 +141,11 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     const rules = await rulesResponse.json();
     assert.equal(rules.status, "no-approved-rules");
     assert.equal(rules.rules.length, 0);
+
+    const adsResponse = await fetch(`${baseUrl}/ads.txt`);
+    assert.equal(adsResponse.status, 200);
+    assert.equal(adsResponse.headers.get("content-type"), "text/plain; charset=utf-8");
+    assert.equal(await adsResponse.text(), "google.com, pub-6675017048254567, DIRECT, f08c47fec0942fa0\n");
   });
 });
 

@@ -4,16 +4,9 @@ O acesso às calculadoras é gratuito, sem assinatura ou cobrança. O portal é 
 
 ## Publicidade e patrocínios
 
-O modelo pretendido é financiar o acesso gratuito com Google AdSense, banners comerciais e patrocínios. **Nenhum anúncio ou script de publicidade está ativo**; ainda não há sistema de banners ou cadastro de patrocinadores.
+O script oficial do Google AdSense para anúncios automáticos está instalado uma única vez no `index.html`, com o identificador `ca-pub-6675017048254567`. O arquivo `ads.txt` publica a declaração `google.com, pub-6675017048254567, DIRECT, f08c47fec0942fa0` na raiz do site. A instalação técnica não comprova aprovação do site ou da conta no AdSense, nem garante que anúncios serão exibidos.
 
-O ID público de editor informado para o AdSense é `pub-6675017048254567` (identificador do script: `ca-pub-6675017048254567`). A opção pretendida é usar anúncios automáticos. Antes de ativá-los:
-
-1. Verificar no AdSense a aprovação do site e configurar os anúncios automáticos; ter uma conta aprovada não garante aprovação de cada site.
-2. Elaborar e publicar uma política de privacidade verdadeira para o portal, incluindo a consulta de CNPJ à BrasilAPI, o armazenamento local e os provedores de publicidade. Definir o contato responsável e revisar as exigências legais aplicáveis.
-3. Configurar a gestão de consentimento aplicável. Para anúncios personalizados no EEE, Reino Unido e Suíça, o Google exige uma CMP certificada integrada ao TCF. Validar também as exigências aplicáveis ao público brasileiro; não tratar uma mensagem informal como substituta da solução exigida.
-4. Conferir os riscos de carregar scripts de terceiros em uma página que recebe dados de CNPJ, custos e preços. Não enviar esses valores aos anunciantes; o código de terceiros pode acessar a página e exige revisão de segurança e privacidade.
-5. Se o Google exigir `ads.txt`, publicá-lo em `https://calculadoranovareforma.com.br/ads.txt` depois que o DNS do domínio estiver apontando para o GitHub Pages.
-6. Somente após essas etapas, inserir o código oficial de anúncios automáticos fornecido pela conta e atualizar/testar a política de segurança de conteúdo quando houver uso do servidor Node.js.
+Antes de habilitar ou depender de monetização, confirme no AdSense a aprovação do site e configure os anúncios automáticos. Publique uma política de privacidade verdadeira, incluindo a consulta de CNPJ à BrasilAPI, o armazenamento local e provedores de publicidade. Configure a gestão de consentimento aplicável: para anúncios personalizados no EEE, Reino Unido e Suíça, o Google exige uma CMP certificada integrada ao TCF. Revise também as exigências aplicáveis ao público brasileiro. O script de terceiros pode acessar a página, que contém informações de CNPJ, custos e preços; não envie esses dados aos anunciantes e revise privacidade e segurança. O servidor Node.js permite o domínio do script na sua CSP; o GitHub Pages publica arquivos estáticos e não usa essa política de resposta do backend.
 
 Referências: [anúncios automáticos](https://support.google.com/adsense/answer/9261307?hl=pt-BR), [ads.txt](https://support.google.com/adsense/answer/12171612?hl=pt-BR), [requisitos de consentimento](https://support.google.com/adsense/answer/13554116) e [política de privacidade para anúncios](https://support.google.com/adsense/answer/1348695).
 
