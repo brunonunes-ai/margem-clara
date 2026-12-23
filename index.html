@@ -197,12 +197,12 @@
           <div class="field full">
             <label for="cnpj">CNPJ da empresa</label>
             <input id="cnpj" inputmode="text" autocomplete="off" placeholder="00.000.000/0000-00" aria-describedby="cnpj-lookup-status">
-            <p class="hint">A consulta envia o CNPJ à BrasilAPI. CNAE e situação de MEI/Simples podem ser preenchidos automaticamente.</p>
+            <p class="hint">A consulta envia o CNPJ à BrasilAPI e pode preencher razão social, CNAE, endereço cadastral e situação de MEI/Simples. Confira os dados retornados.</p>
             <p class="hint" id="cnpj-lookup-status" role="status" aria-live="polite"></p>
             <p id="company-name" style="margin: 8px 0 0; color: var(--green); font-size: 13px; font-weight: 750; white-space: pre-line;"></p>
           </div>
           <div class="field full">
-            <label for="company-label">Nome da empresa</label>
+            <label for="company-label">Razão social</label>
             <input id="company-label" autocomplete="organization" placeholder="Preenchido pela consulta ou informe manualmente">
           </div>
           <div class="field">
@@ -218,6 +218,30 @@
           <div class="field">
             <label for="company-state">UF da empresa</label>
             <input id="company-state" maxlength="2" placeholder="Ex.: SP" autocomplete="off">
+          </div>
+          <div class="field full">
+            <label for="company-street">Logradouro cadastral</label>
+            <input id="company-street" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="company-number">Número</label>
+            <input id="company-number" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="company-complement">Complemento</label>
+            <input id="company-complement" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="company-district">Bairro</label>
+            <input id="company-district" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="company-city">Município cadastral</label>
+            <input id="company-city" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="company-postal-code">CEP</label>
+            <input id="company-postal-code" inputmode="numeric" autocomplete="off">
           </div>
           <div class="field">
             <label for="cnae">CNAE da atividade</label>
@@ -384,7 +408,8 @@
   <script>
     (() => {
       const $ = (id) => document.getElementById(id);
-      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "company-label", "tax-regime", "company-state", "destination-state", "cnae", "tax-code", "revenue-12m", "payroll-12m"].map($);
+      const addressFields = ["company-street", "company-number", "company-complement", "company-district", "company-city", "company-postal-code"];
+      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "company-label", "tax-regime", "company-state", ...addressFields, "destination-state", "cnae", "tax-code", "revenue-12m", "payroll-12m"].map($);
       const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
       let kind = "product";
       let selectedScenario = "consumer";
@@ -669,20 +694,37 @@
           if (companyNameLines.length === 0 && company.companyName) companyNameLines.push(`Empresa: ${company.companyName}`);
           $("company-name").textContent = companyNameLines.join("\n");
           $("company-name").title = "";
-          $("company-label").value = company.companyName;
-          $("cnae").value = company.cnae;
-          $("cnae-description").textContent = company.cnaeDescription
+          const fillIfEmpty = (id, value) => {
+            if (!$(id).value) $(id).value = value;
+          };
+          fillIfEmpty("company-label", company.legalName);
+          fillIfEmpty("cnae", company.cnae);
+          $("cnae-description").textContent = company.cnaeDescription && $("cnae").value === company.cnae
             ? `Atividade principal: ${company.cnaeDescription}`
             : "";
-          $("company-state").value = company.state;
-          $("tax-regime").value = company.taxRegime;
+          fillIfEmpty("company-state", company.state);
+          fillIfEmpty("company-street", company.address.street);
+          fillIfEmpty("company-number", company.address.number);
+          fillIfEmpty("company-complement", company.address.complement);
+          fillIfEmpty("company-district", company.address.district);
+          fillIfEmpty("company-city", company.address.city);
+          fillIfEmpty("company-postal-code", company.address.postalCode);
+          fillIfEmpty("tax-regime", company.taxRegime);
           const regimeMessage = company.taxRegime
-            ? `Regime identificado: ${company.taxRegime === "mei" ? "MEI" : "Simples Nacional"}.`
+            ? `A base informa: ${company.taxRegime === "mei" ? "MEI" : "Simples Nacional"}. Confira o regime selecionado.`
             : "A base não confirmou MEI ou Simples Nacional; selecione o regime com seu contador.";
           const registrationMessage = company.registrationStatus
             ? ` Situação cadastral: ${company.registrationStatus}.`
             : "";
-          $("cnpj-lookup-status").textContent = `Dados recebidos da BrasilAPI. ${regimeMessage}${registrationMessage}`;
+          const missing = [
+            [company.legalName, "razão social"],
+            [company.cnae, "CNAE"],
+            [company.address.street, "logradouro"],
+            [company.address.city, "município"],
+            [company.state, "UF"]
+          ].filter(([value]) => !value).map(([, label]) => label);
+          const missingMessage = missing.length ? ` Dados não informados pela base: ${missing.join(", ")}. Preencha ou confirme manualmente.` : "";
+          $("cnpj-lookup-status").textContent = `Dados recebidos da BrasilAPI. ${regimeMessage}${registrationMessage}${missingMessage}`;
           render();
         } catch (error) {
           if (error.name === "AbortError" || requestId !== cnpjLookupRequestId) return;
@@ -702,6 +744,7 @@
         $("cnae").value = "";
         $("cnae-description").textContent = "";
         $("company-state").value = "";
+        addressFields.forEach((id) => { $(id).value = ""; });
         $("tax-regime").value = "";
         if (!cnpj) {
           $("cnpj-lookup-status").textContent = "";
@@ -820,7 +863,10 @@
           $("cnpj-lookup-status").textContent = "Dados restaurados de uma versão salva. Consulte o CNPJ novamente para atualizar o cadastro.";
           selectedScenario = ["consumer", "reseller", "ecommerce"].includes(version.selectedScenario) ? version.selectedScenario : "consumer";
           savedPremises = capturePremises();
-          $("history-status").textContent = `Versão restaurada. Base fiscal ao salvar: ${version.datasetVersion || "não informada"}; base atual: ${fiscalDatasetVersion}. Os tributos usam somente regras atuais.`;
+          const legacyCompanyNameWarning = Object.hasOwn(version.values, "company-street")
+            ? ""
+            : " Versões antigas podem conter nome fantasia no campo de razão social; confira o cadastro.";
+          $("history-status").textContent = `Versão restaurada. Base fiscal ao salvar: ${version.datasetVersion || "não informada"}; base atual: ${fiscalDatasetVersion}. Os tributos usam somente regras atuais.${legacyCompanyNameWarning}`;
           render();
         } catch (error) {
           reportHistoryError(error);
@@ -873,6 +919,7 @@
         $("tax-regime").value = "";
         $("company-label").value = "";
         $("company-state").value = "";
+        addressFields.forEach((id) => { $(id).value = ""; });
         $("cnae").value = "";
         $("cnpj-lookup-status").textContent = "";
         $("company-name").textContent = "";

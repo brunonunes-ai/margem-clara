@@ -7,7 +7,7 @@
   ];
 
   function normalizeCnpj(value) {
-    return String(value || "").replace(/\D/g, "");
+    return String(value || "").toUpperCase().replace(/[.\-/\s]/g, "");
   }
 
   function calculateDigit(value, weights) {
@@ -19,7 +19,7 @@
 
   function isValidCnpj(value) {
     const cnpj = normalizeCnpj(value);
-    if (!/^\d{14}$/.test(cnpj) || /^(\d)\1{13}$/.test(cnpj)) return false;
+    if (!/^[A-Z0-9]{12}\d{2}$/.test(cnpj) || /^(\d)\1{13}$/.test(cnpj)) return false;
     const firstDigit = calculateDigit(cnpj.slice(0, 12), SIMPLE_CHECKSUM_WEIGHTS[0]);
     const secondDigit = calculateDigit(cnpj.slice(0, 12) + firstDigit, SIMPLE_CHECKSUM_WEIGHTS[1]);
     return cnpj.endsWith(firstDigit + secondDigit);
@@ -34,6 +34,7 @@
     const state = typeof payload.uf === "string" && /^[A-Z]{2}$/.test(payload.uf) ? payload.uf : "";
     const legalName = typeof payload.razao_social === "string" ? payload.razao_social.trim() : "";
     const tradeName = typeof payload.nome_fantasia === "string" ? payload.nome_fantasia.trim() : "";
+    const text = (value) => typeof value === "string" ? value.trim() : "";
     let taxRegime = "";
     if (payload.opcao_pelo_mei === true) taxRegime = "mei";
     else if (payload.opcao_pelo_simples === true) taxRegime = "simples-nacional";
@@ -45,6 +46,16 @@
       cnae,
       cnaeDescription: typeof payload.cnae_fiscal_descricao === "string" ? payload.cnae_fiscal_descricao : "",
       state,
+      address: {
+        street: text(payload.logradouro)
+          ? [text(payload.descricao_tipo_de_logradouro), text(payload.logradouro)].filter(Boolean).join(" ")
+          : "",
+        number: text(payload.numero),
+        complement: text(payload.complemento),
+        district: text(payload.bairro),
+        city: text(payload.municipio),
+        postalCode: text(payload.cep)
+      },
       taxRegime,
       registrationStatus: typeof payload.descricao_situacao_cadastral === "string"
         ? payload.descricao_situacao_cadastral
