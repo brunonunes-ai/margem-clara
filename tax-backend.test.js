@@ -30,8 +30,38 @@ const companyProfile = {
   originState: "SP",
   destinationState: "SP",
   channel: "consumer",
+  originMunicipality: "3550308",
+  destinationMunicipality: "3550308",
   revenue12m: 120000,
   payroll12m: 24000
+};
+const testOperation = {
+  grossSale: 100,
+  discounts: 0,
+  freight: 0,
+  returns: 0,
+  nature: "domestic",
+  buyerType: "b2c",
+  date: "2026-12-16"
+};
+const testScope = {
+  regime: companyProfile.regime,
+  activityCode: companyProfile.activityCode,
+  itemKind: companyProfile.itemKind,
+  itemCode: companyProfile.itemCode,
+  originState: companyProfile.originState,
+  destinationState: companyProfile.destinationState,
+  channel: companyProfile.channel,
+  originMunicipality: companyProfile.originMunicipality,
+  destinationMunicipality: companyProfile.destinationMunicipality,
+  nature: testOperation.nature,
+  buyerType: testOperation.buyerType
+};
+const testCalculation = {
+  type: "operation_rate",
+  base: "gross_sale",
+  ratePercent: 5,
+  rounding: { mode: "half-up", scale: 2 }
 };
 
 async function withBackend(options, run) {
@@ -138,16 +168,9 @@ test("sync stores an immutable source snapshot and keeps AI proposals pending", 
         proposals: [{
           version: "draft-1",
           tax: "TEST_TAX",
-          scope: {
-            regime: companyProfile.regime,
-            activityCode: companyProfile.activityCode,
-            itemKind: companyProfile.itemKind,
-            itemCode: companyProfile.itemCode,
-            originState: companyProfile.originState,
-            destinationState: companyProfile.destinationState,
-            channel: companyProfile.channel
-          },
-          calculation: { type: "percentage", base: "gross_sale", ratePercent: 5 },
+          scope: testScope,
+          requiredInputs: ["operation.grossSale", "operation.nature", "operation.buyerType"],
+          calculation: testCalculation,
           effectiveFrom: "2027-01-01",
           source: { legalReference: "Art. 1º" }
         }]
@@ -233,12 +256,95 @@ test("simulation returns no tax result until rules are manually approved", async
     const response = await fetch(`${baseUrl}/api/simulate`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ grossSale: 100, profile: companyProfile })
+      body: JSON.stringify({ operation: testOperation, profile: companyProfile })
     });
     const result = await response.json();
     assert.equal(result.status, "unavailable");
     assert.equal(result.current.status, "unavailable");
     assert.equal(result.future.status, "unavailable");
+  });
+});
+
+test("simulation forwards operation and period inputs and separates their components", async () => {
+  const operationRule = {
+    id: "operation-tax",
+    version: "1",
+    tax: "OPERATION_TAX",
+    status: "published",
+    scope: testScope,
+    requiredInputs: ["operation.grossSale", "operation.nature", "operation.buyerType"],
+    calculation: testCalculation,
+    effectiveFrom: "2026-01-01",
+    source: {
+      url: "https://www.gov.br/test",
+      title: "Test regulation",
+      legalReference: "Art. 1º",
+      retrievedAt: "2026-12-01"
+    },
+    review: { status: "approved", reviewer: "Test reviewer", reviewedAt: "2026-12-10" },
+    validation: { testsPassed: true, testCases: ["test-only"] }
+  };
+  const periodRule = {
+    ...operationRule,
+    id: "period-allocation",
+    tax: "PERIOD_TAX",
+    requiredInputs: [
+      "operation.grossSale",
+      "operation.nature",
+      "operation.buyerType",
+      "period.type",
+      "period.grossRevenue",
+      "period.taxAmount"
+    ],
+    calculation: {
+      type: "period_allocation",
+      base: "gross_sale",
+      allocationMethod: "gross_revenue_share",
+      periodType: "month",
+      rounding: { mode: "half-up", scale: 2 }
+    },
+    effectiveTo: "2028-12-31"
+  };
+  operationRule.effectiveTo = "2028-12-31";
+  const futureOperationRule = {
+    ...operationRule,
+    id: "operation-tax-2029",
+    version: "2",
+    effectiveFrom: "2029-01-01",
+    effectiveTo: null,
+    calculation: { ...testCalculation, ratePercent: 7 }
+  };
+  const futurePeriodRule = {
+    ...periodRule,
+    id: "period-allocation-2029",
+    version: "2",
+    effectiveFrom: "2029-01-01",
+    effectiveTo: null
+  };
+  await withBackend({ publishedRules: [operationRule, periodRule, futureOperationRule, futurePeriodRule] }, async ({ baseUrl }) => {
+    const response = await fetch(`${baseUrl}/api/simulate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        grossSale: 100,
+        operation: { ...testOperation, quantity: 2 },
+        period: { type: "month", grossRevenue: 1000, taxAmount: 50 },
+        profile: companyProfile,
+        comparisonDate: "2029-01-01"
+      })
+    });
+    const result = await response.json();
+    assert.equal(result.status, "compared");
+    assert.equal(result.current.operationAmount, 5);
+    assert.equal(result.current.allocatedPeriodAmount, 5);
+    assert.equal(result.current.amount, 10);
+    assert.deepEqual(
+      result.current.components.map((component) => component.componentType).sort(),
+      ["operation_tax", "period_allocation"]
+    );
+    assert.equal(result.future.operationAmount, 7);
+    assert.equal(result.future.allocatedPeriodAmount, 5);
+    assert.equal(result.future.components.find((component) => component.tax === "OPERATION_TAX").effectiveFrom, "2029-01-01");
   });
 });
 
@@ -248,16 +354,9 @@ test("disabled tax calculations hide published rules and block simulations and a
     version: "1",
     tax: "TEST_TAX",
     status: "published",
-    scope: {
-      regime: companyProfile.regime,
-      activityCode: companyProfile.activityCode,
-      itemKind: companyProfile.itemKind,
-      itemCode: companyProfile.itemCode,
-      originState: companyProfile.originState,
-      destinationState: companyProfile.destinationState,
-      channel: companyProfile.channel
-    },
-    calculation: { type: "percentage", base: "gross_sale", ratePercent: 5 },
+    scope: testScope,
+    requiredInputs: ["operation.grossSale", "operation.nature", "operation.buyerType"],
+    calculation: testCalculation,
     effectiveFrom: "2026-01-01",
     source: {
       url: "https://www.gov.br/test",
@@ -285,7 +384,7 @@ test("disabled tax calculations hide published rules and block simulations and a
     const simulation = await fetch(`${baseUrl}/api/simulate`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ grossSale: 100, profile: companyProfile })
+      body: JSON.stringify({ operation: testOperation, profile: companyProfile })
     }).then((response) => response.json());
     assert.equal(simulation.status, "unavailable");
 
@@ -298,9 +397,12 @@ test("disabled tax calculations hide published rules and block simulations and a
       body: JSON.stringify({
         reviewer: "Test reviewer",
         testCases: [{
-          grossSale: 100,
-          expectedRatePercent: 5,
-          expectedAmount: 5,
+          operation: testOperation,
+          expectedComponents: [{
+            tax: "TEST_TAX",
+            amount: 5,
+            componentType: "operation_tax"
+          }],
           date: "2026-12-16",
           profile: companyProfile
         }]
@@ -328,16 +430,9 @@ test("manual approval requires passing reviewer-provided rule test cases", async
       proposals: [{
         version: "draft-1",
         tax: "TEST_TAX",
-        scope: {
-          regime: companyProfile.regime,
-          activityCode: companyProfile.activityCode,
-          itemKind: companyProfile.itemKind,
-          itemCode: companyProfile.itemCode,
-          originState: companyProfile.originState,
-          destinationState: companyProfile.destinationState,
-          channel: companyProfile.channel
-        },
-        calculation: { type: "percentage", base: "gross_sale", ratePercent: 5 },
+        scope: testScope,
+        requiredInputs: ["operation.grossSale", "operation.nature", "operation.buyerType"],
+        calculation: testCalculation,
         effectiveFrom: "2026-01-01",
         source: { legalReference: "Art. 1º" }
       }]
@@ -354,9 +449,12 @@ test("manual approval requires passing reviewer-provided rule test cases", async
       body: JSON.stringify({
         reviewer: "Contador revisor",
         testCases: [{
-          grossSale: 100,
-          expectedRatePercent: 5,
-          expectedAmount: 5,
+          operation: testOperation,
+          expectedComponents: [{
+            tax: "TEST_TAX",
+            amount: 5,
+            componentType: "operation_tax"
+          }],
           date: "2026-12-16",
           profile: companyProfile
         }]

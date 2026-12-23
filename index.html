@@ -82,6 +82,7 @@
     .tax-summary-card strong { display: block; margin-top: 4px; color: #36433a; font-size: 18px; letter-spacing: -.4px; }
     .tax-summary-card.future strong { color: #806334; font-size: 14px; letter-spacing: 0; }
     .tax-summary-card small { display: block; margin-top: 3px; color: #8a938c; font-size: 10px; }
+    .comparison-year { width: auto; height: 30px; margin-top: 7px; padding: 3px 8px; font-size: 11px; }
     .engine-status { margin: -5px 0 16px; padding: 10px 12px; color: #725d38; background: #fbf7ed; border: 1px solid #f0e8d7; border-radius: 10px; font-size: 11px; }
     .engine-status strong { color: #584725; }
     .comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -231,12 +232,73 @@
             <input id="destination-state" maxlength="2" placeholder="Ex.: RJ" autocomplete="off">
           </div>
           <div class="field">
+            <label for="origin-municipality">Município da empresa (código IBGE)</label>
+            <input id="origin-municipality" inputmode="numeric" placeholder="Ex.: 3550308" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="destination-municipality">Município do cliente (código IBGE)</label>
+            <input id="destination-municipality" inputmode="numeric" placeholder="Ex.: 3304557" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="operation-date">Data da operação</label>
+            <input id="operation-date" type="date">
+          </div>
+          <div class="field">
+            <label for="operation-nature">Natureza da operação</label>
+            <select id="operation-nature">
+              <option value="domestic">Operação nacional</option>
+              <option value="import">Importação</option>
+              <option value="export">Exportação</option>
+              <option value="return">Devolução</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="buyer-type">Tipo de cliente</label>
+            <select id="buyer-type">
+              <option value="b2c">Consumidor final (B2C)</option>
+              <option value="b2b">Empresa (B2B)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="item-quantity">Quantidade</label>
+            <input id="item-quantity" type="number" min="0" step="0.001" value="1">
+          </div>
+          <div class="field">
+            <label for="discount-amount">Descontos na venda</label>
+            <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="discount-amount" type="number" min="0" step="0.01" value="0"></div>
+          </div>
+          <div class="field">
+            <label for="freight-amount">Frete cobrado</label>
+            <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="freight-amount" type="number" min="0" step="0.01" value="0"></div>
+          </div>
+          <div class="field">
+            <label for="return-amount">Devoluções na operação</label>
+            <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="return-amount" type="number" min="0" step="0.01" value="0"></div>
+          </div>
+          <div class="field">
             <label for="revenue-12m">Faturamento bruto (últimos 12 meses)</label>
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="revenue-12m" type="number" min="0" step="0.01" placeholder="Informe o valor"></div>
           </div>
           <div class="field">
             <label for="payroll-12m">Folha de pagamento (12 meses)</label>
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="payroll-12m" type="number" min="0" step="0.01" placeholder="Se aplicável"></div>
+          </div>
+          <div class="field">
+            <label for="period-type">Período de apuração informado</label>
+            <select id="period-type">
+              <option value="month">Mensal</option>
+              <option value="quarter">Trimestral</option>
+              <option value="year">Anual</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="period-revenue">Receita bruta do período</label>
+            <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="period-revenue" type="number" min="0" step="0.01" placeholder="Informe se aplicável"></div>
+          </div>
+          <div class="field">
+            <label for="period-tax-amount">Tributo apurado no período (para rateio)</label>
+            <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="period-tax-amount" type="number" min="0" step="0.01" placeholder="Somente valor apurado"></div>
+            <p class="hint">Rateio gerencial de valor informado; não representa imposto apurado nesta venda.</p>
           </div>
           <div class="field">
             <label for="tax-code" id="tax-code-label">NCM do produto</label>
@@ -293,14 +355,21 @@
         </div>
         <div class="tax-summary" aria-label="Status das alíquotas">
           <div class="tax-summary-card">
-            <span>Carga tributária atual</span>
+            <span>Tributos da operação atual</span>
             <strong id="current-rate-summary">Aguardando regras</strong>
             <small id="current-source-summary">Regras oficiais não carregadas</small>
           </div>
           <div class="tax-summary-card future">
-            <span>Possível carga tributária em 2027</span>
+            <span>Tributos estimados em <span id="future-tax-year">2027</span></span>
             <strong id="future-rate-summary">Aguardando regras</strong>
             <small id="future-source-summary">Regras oficiais não carregadas</small>
+            <label for="comparison-year" class="hint">Comparar com o ano</label>
+            <select id="comparison-year" class="comparison-year">
+              <option value="2027" selected>2027</option>
+              <option value="2029">2029</option>
+              <option value="2032">2032</option>
+              <option value="2033">2033</option>
+            </select>
           </div>
         </div>
         <div class="engine-status" id="engine-status" role="status" aria-live="polite"><strong>Motor próprio:</strong> verificando dados fiscais.</div>
@@ -333,14 +402,14 @@
           <div class="break-row"><span>Preço de venda</span><strong id="break-price">R$ 50,00</strong></div>
           <div class="break-row"><span id="direct-cost-line">Custo de compra</span><strong id="break-cost">− R$ 20,00</strong></div>
           <div class="break-row"><span>Outros custos</span><strong id="break-extra">− R$ 3,00</strong></div>
-          <div class="break-row"><span>Tributos estimados atuais</span><strong id="break-tax">Aguardando regra</strong></div>
-          <div class="break-row"><span>Tributos estimados em 2027</span><strong id="break-tax-2027">Aguardando regra</strong></div>
+          <div class="break-row"><span>Tributos da operação + rateio do período</span><strong id="break-tax">Aguardando regra</strong></div>
+          <div class="break-row"><span id="break-tax-future-label">Tributos em 2027</span><strong id="break-tax-2027">Aguardando regra</strong></div>
           <div class="break-row"><span>Taxa da maquininha</span><strong id="break-machine">− R$ 1,25</strong></div>
           <div class="break-row" id="ecommerce-fee-row" hidden><span>Taxa do e-commerce</span><strong id="break-ecommerce">− R$ 6,60</strong></div>
           <div class="break-row total"><span>Contribuição após tributos atuais</span><strong id="break-profit">—</strong></div>
           <div class="break-row"><span>Margem após tributos atuais</span><strong id="break-net-margin">—</strong></div>
-          <div class="break-row total"><span>Contribuição após tributos em 2027</span><strong id="break-profit-2027">—</strong></div>
-          <div class="break-row"><span>Margem após tributos em 2027</span><strong id="break-net-margin-2027">—</strong></div>
+          <div class="break-row total"><span id="break-profit-future-label">Contribuição após tributos em 2027</span><strong id="break-profit-2027">—</strong></div>
+          <div class="break-row"><span id="break-margin-future-label">Margem após tributos em 2027</span><strong id="break-net-margin-2027">—</strong></div>
         </div>
         <div class="callout"><span class="bulb" aria-hidden="true">i</span><span id="insight">O lucro líquido e a diferença tributária de 2027 aparecem quando houver regras aprovadas para os dois períodos.</span></div>
         <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Consulta orientativa, não é apuração fiscal.</strong> Os cálculos dependem das regras publicadas e do perfil informado; confirme dúvidas ou divergências com um contador especializado.</span></div>
@@ -350,8 +419,8 @@
             <span class="demo-badge">Backend local</span>
           </div>
           <div class="impact-grid" style="margin-top:12px">
-              <div class="impact-stat"><span>Tributos hoje · valor por venda</span><strong id="impact-current">Não calculado</strong></div>
-              <div class="impact-stat"><span>Tributos em 2027 · valor por venda</span><strong id="impact-2027">Não calculado</strong></div>
+              <div class="impact-stat"><span>Tributos na data da operação · valor por venda</span><strong id="impact-current">Não calculado</strong></div>
+              <div class="impact-stat"><span>Tributos em <span id="future-impact-year">2027</span> · valor por venda</span><strong id="impact-2027">Não calculado</strong></div>
           </div>
           <div class="split-control">
               <input id="split-payment" type="checkbox" disabled>
@@ -386,8 +455,11 @@
   <script>
     (() => {
       const $ = (id) => document.getElementById(id);
-      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "company-label", "tax-regime", "company-state", "destination-state", "cnae", "tax-code", "revenue-12m", "payroll-12m"].map($);
+      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "company-label", "tax-regime", "company-state", "destination-state", "origin-municipality", "destination-municipality", "operation-date", "operation-nature", "buyer-type", "item-quantity", "discount-amount", "freight-amount", "return-amount", "period-type", "period-revenue", "period-tax-amount", "cnae", "tax-code", "revenue-12m", "payroll-12m", "comparison-year"].map($);
       const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+      const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      $("operation-date").value = localToday;
+      const initialInputValues = Object.fromEntries(inputs.map((input) => [input.id, input.value]));
       let kind = "product";
       let selectedScenario = "consumer";
       let backendConnected = false;
@@ -400,6 +472,7 @@
       let cnpjLookupRequestId = 0;
       let fiscalDatasetVersion = "não carregada";
       const value = (id) => Math.max(0, Number($(id).value) || 0);
+      const rawNumber = (id) => $(id).value.trim() === "" ? null : Number($(id).value);
       const fmt = (amount) => money.format(Number.isFinite(amount) ? amount : 0);
       const pct = (amount) => `${(Number.isFinite(amount) ? amount : 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
@@ -413,6 +486,12 @@
       }
 
       function render() {
+        const futureYear = $("comparison-year").value;
+        $("future-tax-year").textContent = futureYear;
+        $("future-impact-year").textContent = futureYear;
+        $("break-tax-future-label").textContent = `Tributos em ${futureYear}`;
+        $("break-profit-future-label").textContent = `Contribuição após tributos em ${futureYear}`;
+        $("break-margin-future-label").textContent = `Margem após tributos em ${futureYear}`;
         const scenarios = {
           consumer: calculateBeforeTax(value("consumer-price"), "consumer"),
           reseller: calculateBeforeTax(value("reseller-price"), "reseller"),
@@ -440,31 +519,20 @@
         $("break-net-margin").textContent = "Calculando...";
         $("break-profit-2027").textContent = "Calculando...";
         $("break-net-margin-2027").textContent = "Calculando...";
-        updateEngineStatus(current.price);
+        updateEngineStatus();
       }
 
-      function updateEngineStatus(grossSale) {
+      function updateEngineStatus() {
         if (!backendConnected) {
           if (staticRules.length > 0) {
-            const profile = {
-              companyCnpj: CnpjLookup.normalizeCnpj($("cnpj").value),
-              regime: $("tax-regime").value,
-              activityCode: $("cnae").value.trim(),
-              itemKind: kind,
-              itemCode: $("tax-code").value.trim(),
-              originState: $("company-state").value.trim().toUpperCase(),
-              destinationState: $("destination-state").value.trim().toUpperCase(),
-              channel: selectedScenario,
-              revenue12m: value("revenue-12m"),
-              payroll12m: value("payroll-12m")
-            };
+            const context = buildTaxContext();
             const comparison = CalculadoraReformaTributariaTaxEngine.comparePeriods({
-              grossSale,
-              profile,
+              ...context,
               currentRules: staticRules,
               futureRules: staticRules,
-              currentDate: new Date().toISOString().slice(0, 10),
-              futureDate: "2027-01-01"
+              currentDate: context.operation.date,
+              futureDate: `${$("comparison-year").value}-01-01`,
+              datasetVersion: fiscalDatasetVersion
             });
             renderComparison(comparison);
           } else {
@@ -472,23 +540,15 @@
           }
           return;
         }
-        const profile = {
-          companyCnpj: CnpjLookup.normalizeCnpj($("cnpj").value),
-          regime: $("tax-regime").value,
-          activityCode: $("cnae").value.trim(),
-          itemKind: kind,
-          itemCode: $("tax-code").value.trim(),
-          originState: $("company-state").value.trim().toUpperCase(),
-          destinationState: $("destination-state").value.trim().toUpperCase(),
-          channel: selectedScenario,
-          revenue12m: value("revenue-12m"),
-          payroll12m: value("payroll-12m")
-        };
+        const context = buildTaxContext();
         const requestId = ++simulationRequestId;
         fetch("/api/simulate", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ grossSale, profile })
+          body: JSON.stringify({
+            ...context,
+            comparisonDate: `${$("comparison-year").value}-01-01`
+          })
         }).then(async (response) => {
           if (!response.ok) throw new Error(`Consulta recusada (${response.status}).`);
           return response.json();
@@ -505,12 +565,57 @@
         });
       }
 
+      function buildTaxContext() {
+        const grossSale = rawNumber(`${selectedScenarioName()}-price`);
+        return {
+          grossSale,
+          operation: {
+            grossSale,
+            discounts: rawNumber("discount-amount"),
+            freight: rawNumber("freight-amount"),
+            returns: rawNumber("return-amount"),
+            nature: $("operation-nature").value,
+            buyerType: $("buyer-type").value,
+            quantity: rawNumber("item-quantity"),
+            date: $("operation-date").value
+          },
+          period: {
+            type: $("period-type").value,
+            grossRevenue: rawNumber("period-revenue"),
+            taxAmount: rawNumber("period-tax-amount")
+          },
+          profile: {
+            regime: $("tax-regime").value,
+            activityCode: $("cnae").value.trim(),
+            itemKind: kind,
+            itemCode: $("tax-code").value.trim(),
+            originState: $("company-state").value.trim().toUpperCase(),
+            destinationState: $("destination-state").value.trim().toUpperCase(),
+            originMunicipality: $("origin-municipality").value.trim(),
+            destinationMunicipality: $("destination-municipality").value.trim(),
+            channel: selectedScenario,
+            revenue12m: rawNumber("revenue-12m"),
+            payroll12m: rawNumber("payroll-12m")
+          }
+        };
+      }
+
       function renderComparison(comparison) {
         const result = comparison.current;
         const selectedFinancials = calculateBeforeTax(value(`${selectedScenarioName()}-price`), selectedScenario);
-        const taxText = (taxResult) => taxResult?.status === "calculated"
-          ? `${fmt(taxResult.amount)} (${pct(taxResult.ratePercent)})`
-          : "Indisponível";
+        const futureYear = $("comparison-year").value;
+        const taxText = (taxResult) => {
+          if (taxResult?.status !== "calculated") return "Indisponível";
+          const parts = [`Na operação: ${fmt(taxResult.operationAmount)}`];
+          if (taxResult.allocatedPeriodAmount > 0) parts.push(`Rateio do período: ${fmt(taxResult.allocatedPeriodAmount)}`);
+          return parts.join(" · ");
+        };
+        const taxSummaryText = (taxResult) => {
+          if (taxResult?.status !== "calculated") return "Não calculado";
+          const parts = [`${fmt(taxResult.operationAmount)} na operação`];
+          if (taxResult.allocatedPeriodAmount > 0) parts.push(`${fmt(taxResult.allocatedPeriodAmount)} rateio do período`);
+          return parts.join(" + ");
+        };
         $("break-tax").textContent = taxText(comparison.current);
         $("break-tax-2027").textContent = taxText(comparison.future);
         if (comparison.current.status === "calculated") {
@@ -535,7 +640,7 @@
         }
         const describeSources = (components) => components.map((component) => {
           const endDate = component.effectiveTo ? ` a ${component.effectiveTo}` : " em diante";
-          return `${component.legalReference} · v${component.version} · vigência ${component.effectiveFrom}${endDate} · consultada ${component.sourceRetrievedAt} · ${component.source}`;
+          return `${component.tax}: ${component.formula} = ${fmt(component.amount)} · arredondamento ${component.rounding.mode}/${component.rounding.scale} casas · ${component.legalReference} · v${component.version} · vigência ${component.effectiveFrom}${endDate} · consultada ${component.sourceRetrievedAt} · ${component.source}`;
         }).join(" | ");
         if (result.status === "incomplete") {
           $("engine-status").textContent = `Motor próprio: faltam requisitos do perfil fiscal (${result.missing.join(", ")}).`;
@@ -550,11 +655,15 @@
           $("cash-label").textContent = "Repasse após Split Payment · aguardando regras";
           $("cash-received").textContent = "Não calculado";
         } else if (comparison.status === "unavailable") {
-          $("engine-status").textContent = taxCalculationsEnabled
+          const blockedResult = [result, comparison.future].find((item) =>
+            ["invalid", "ambiguous"].includes(item.status));
+          $("engine-status").textContent = blockedResult
+            ? `Motor próprio: cálculo bloqueado (${blockedResult.message}).`
+            : taxCalculationsEnabled
             ? "Motor próprio: não há regras aprovadas e vigentes para este perfil. Não foi calculada alíquota."
-            : "Cálculos tributários desativados até revisão contábil dos modelos para os três regimes. Nenhuma alíquota foi estimada.";
-          $("current-rate-summary").textContent = result.status === "calculated" ? pct(result.ratePercent) : "Não calculada";
-          $("future-rate-summary").textContent = comparison.future.status === "calculated" ? pct(comparison.future.ratePercent) : "Não calculada";
+            : "Cálculos tributários desativados até revisão contábil dos quatro regimes. Nenhuma alíquota foi estimada.";
+          $("current-rate-summary").textContent = result.status === "calculated" ? taxSummaryText(result) : "Não calculada";
+          $("future-rate-summary").textContent = comparison.future.status === "calculated" ? taxSummaryText(comparison.future) : "Não calculada";
           $("impact-current").textContent = result.status === "calculated" ? fmt(result.amount) : "Não calculado";
           $("impact-2027").textContent = comparison.future.status === "calculated" ? fmt(comparison.future.amount) : "Não calculado";
           $("insight").textContent = "A comparação só será mostrada quando houver regras aprovadas e vigentes para os dois períodos.";
@@ -566,13 +675,18 @@
         } else if (comparison.status === "compared") {
           $("engine-status").textContent = staticRulesWarning
             ? `Cálculo demonstrativo: ${staticRulesWarning}`
-            : "Motor próprio: regras atuais e de 2027 aplicadas ao mesmo perfil. Consulte as fontes e versões antes de usar como referência.";
-          $("current-rate-summary").textContent = pct(comparison.current.ratePercent);
-          $("future-rate-summary").textContent = pct(comparison.future.ratePercent);
+            : `Motor próprio: regras atuais e de ${futureYear} aplicadas ao mesmo perfil. Consulte as fontes e versões antes de usar como referência.`;
+          $("current-rate-summary").textContent = taxSummaryText(comparison.current);
+          $("future-rate-summary").textContent = taxSummaryText(comparison.future);
           $("impact-current").textContent = fmt(comparison.current.amount);
           $("impact-2027").textContent = fmt(comparison.future.amount);
-          const direction = comparison.rateDifferencePercentagePoints > 0 ? "aumento" : "redução";
-          $("insight").textContent = `Variação estimada de ${pct(Math.abs(comparison.rateDifferencePercentagePoints))} ponto(s) percentual(is): ${direction} na carga considerada.`;
+          if (Number.isFinite(comparison.rateDifferencePercentagePoints)) {
+            const difference = comparison.rateDifferencePercentagePoints;
+            const direction = difference > 0 ? "aumento" : difference < 0 ? "redução" : "sem variação";
+            $("insight").textContent = `Variação estimada de ${pct(Math.abs(difference))} ponto(s) percentual(is): ${direction} sobre a venda, sem rateio de tributos periódicos.`;
+          } else {
+            $("insight").textContent = `Variação estimada em valores: ${fmt(comparison.taxAmountDifference)}; rateios periódicos ficam identificados separadamente.`;
+          }
           $("current-source-summary").textContent = describeSources(comparison.current.components);
           $("future-source-summary").textContent = describeSources(comparison.future.components);
         } else {
@@ -815,7 +929,9 @@
           if (cnpjLookupController) cnpjLookupController.abort();
           setKind(version.kind === "service" ? "service" : "product");
           inputs.forEach((input) => {
-            input.value = typeof version.values[input.id] === "string" ? version.values[input.id] : "";
+            input.value = typeof version.values[input.id] === "string"
+              ? version.values[input.id]
+              : initialInputValues[input.id] || "";
           });
           $("company-name").textContent = typeof version.companyName === "string" ? version.companyName : "";
           $("cnae-description").textContent = typeof version.cnaeDescription === "string" ? version.cnaeDescription : "";
@@ -846,7 +962,7 @@
         reportHistoryError(error);
       }
 
-      inputs.forEach((input) => input.addEventListener("input", render));
+      inputs.forEach((input) => input.addEventListener(input.id === "comparison-year" ? "change" : "input", render));
       $("cnpj").addEventListener("input", handleCnpjInput);
       $("split-payment").addEventListener("change", render);
       for (const scenario of ["consumer", "reseller", "ecommerce"]) {
