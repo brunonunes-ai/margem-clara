@@ -116,6 +116,8 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.equal(pageResponse.status, 200);
     const page = await pageResponse.text();
     assert.match(page, /<title>Calculadora Reforma Tributária \| Preço e margem gratuitos<\/title>/);
+    assert.match(page, /Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado\./);
+    assert.match(page, /Cálculo tributário indisponível/);
     assert.doesNotMatch(page, /googlesyndication\.com|doubleclick\.net/);
     assert.equal(await fs.readFile(path.join(__dirname, "CNAME"), "utf8"), "calculadoranovareforma.com.br\n");
     assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/brasilapi\.com\.br/);

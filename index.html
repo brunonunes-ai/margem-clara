@@ -169,7 +169,7 @@
     <div class="eyebrow">Portal de ferramentas gratuitas</div>
     <h1>Preço certo. Decisão clara.</h1>
     <p class="intro">Para MEIs, vendedores, comerciantes, prestadores de serviços, contadores e pequenos empresários. Compare preços, custos e margens antes dos tributos, sem assinatura ou cobrança.</p>
-    <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Tributos ainda não calculados.</strong> A calculadora mostra a margem antes dos impostos. As estimativas fiscais permanecem desativadas até a validação das regras por um contador; esta consulta não é apuração fiscal.</span></div>
+    <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Cálculo tributário indisponível.</strong> A calculadora mostra a margem antes dos impostos. Ainda não há regras fiscais suficientes para estimar os tributos.</span></div>
 
     <div class="layout">
       <section class="card form-card" aria-labelledby="form-title">
@@ -412,7 +412,7 @@
           <div class="break-row"><span id="break-margin-future-label">Margem após tributos em 2027</span><strong id="break-net-margin-2027">—</strong></div>
         </div>
         <div class="callout"><span class="bulb" aria-hidden="true">i</span><span id="insight">O lucro líquido e a diferença tributária de 2027 aparecem quando houver regras aprovadas para os dois períodos.</span></div>
-        <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Consulta orientativa, não é apuração fiscal.</strong> Os cálculos dependem das regras publicadas e do perfil informado; confirme dúvidas ou divergências com um contador especializado.</span></div>
+        <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Consulta orientativa.</strong> Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado.</span></div>
         <div class="impact-panel">
           <div class="impact-heading">
             <h3>Como a reforma pode afetar seu caixa?</h3>
@@ -557,11 +557,7 @@
           renderComparison(comparison);
         }).catch(() => {
           if (requestId !== simulationRequestId) return;
-          $("engine-status").textContent = "Não foi possível consultar o motor tributário. Nenhuma alíquota foi estimada.";
-          $("current-rate-summary").textContent = "Não consultada";
-          $("future-rate-summary").textContent = "Não consultada";
-          $("impact-current").textContent = "Não calculado";
-          $("impact-2027").textContent = "Não calculado";
+          showNoTaxRules("Não foi possível consultar o motor tributário.");
         });
       }
 
@@ -605,7 +601,7 @@
         const selectedFinancials = calculateBeforeTax(value(`${selectedScenarioName()}-price`), selectedScenario);
         const futureYear = $("comparison-year").value;
         const taxText = (taxResult) => {
-          if (taxResult?.status !== "calculated") return "Indisponível";
+          if (taxResult?.status !== "calculated") return "Cálculo indisponível";
           const parts = [`Na operação: ${fmt(taxResult.operationAmount)}`];
           if (taxResult.allocatedPeriodAmount > 0) parts.push(`Rateio do período: ${fmt(taxResult.allocatedPeriodAmount)}`);
           return parts.join(" · ");
@@ -643,9 +639,9 @@
           return `${component.tax}: ${component.formula} = ${fmt(component.amount)} · arredondamento ${component.rounding.mode}/${component.rounding.scale} casas · ${component.legalReference} · v${component.version} · vigência ${component.effectiveFrom}${endDate} · consultada ${component.sourceRetrievedAt} · ${component.source}`;
         }).join(" | ");
         if (result.status === "incomplete") {
-          $("engine-status").textContent = `Motor próprio: faltam requisitos do perfil fiscal (${result.missing.join(", ")}).`;
-          $("current-rate-summary").textContent = "Perfil incompleto";
-          $("future-rate-summary").textContent = "Perfil incompleto";
+          $("engine-status").textContent = `Cálculo indisponível: faltam dados do perfil fiscal (${result.missing.join(", ")}).`;
+          $("current-rate-summary").textContent = "Cálculo indisponível";
+          $("future-rate-summary").textContent = "Cálculo indisponível";
           $("current-source-summary").textContent = "Complete os dados da empresa e da operação";
           $("future-source-summary").textContent = "Complete os dados da empresa e da operação";
           $("impact-current").textContent = "Não calculado";
@@ -656,14 +652,14 @@
           $("cash-received").textContent = "Não calculado";
         } else if (comparison.status === "unavailable") {
           const blockedResult = [result, comparison.future].find((item) =>
-            ["invalid", "ambiguous"].includes(item.status));
+            ["invalid", "ambiguous", "incomplete"].includes(item.status));
           $("engine-status").textContent = blockedResult
-            ? `Motor próprio: cálculo bloqueado (${blockedResult.message}).`
+            ? `Cálculo indisponível: ${blockedResult.message}${blockedResult.missing?.length ? ` (${blockedResult.missing.join(", ")})` : ""}`
             : taxCalculationsEnabled
-            ? "Motor próprio: não há regras aprovadas e vigentes para este perfil. Não foi calculada alíquota."
-            : "Cálculos tributários desativados até revisão contábil dos quatro regimes. Nenhuma alíquota foi estimada.";
-          $("current-rate-summary").textContent = result.status === "calculated" ? taxSummaryText(result) : "Não calculada";
-          $("future-rate-summary").textContent = comparison.future.status === "calculated" ? taxSummaryText(comparison.future) : "Não calculada";
+            ? "Cálculo indisponível: não há regras publicadas e vigentes para este perfil e período."
+            : "Cálculo indisponível: a base não contém regras fiscais suficientes para estimar os tributos.";
+          $("current-rate-summary").textContent = result.status === "calculated" ? taxSummaryText(result) : "Cálculo indisponível";
+          $("future-rate-summary").textContent = comparison.future.status === "calculated" ? taxSummaryText(comparison.future) : "Cálculo indisponível";
           $("impact-current").textContent = result.status === "calculated" ? fmt(result.amount) : "Não calculado";
           $("impact-2027").textContent = comparison.future.status === "calculated" ? fmt(comparison.future.amount) : "Não calculado";
           $("insight").textContent = "A comparação só será mostrada quando houver regras aprovadas e vigentes para os dois períodos.";
@@ -695,17 +691,17 @@
 
       }
 
-      function showNoTaxRules() {
-        $("engine-status").textContent = staticRulesWarning ||
-          "Não há regras fiscais validadas para calcular os tributos desta venda.";
-        $("current-rate-summary").textContent = "Sem regra disponível";
-        $("future-rate-summary").textContent = "Sem regra disponível";
+      function showNoTaxRules(reason) {
+        $("engine-status").textContent = `Cálculo indisponível: ${reason || staticRulesWarning ||
+          "não há regras fiscais suficientes para calcular os tributos desta venda."}`;
+        $("current-rate-summary").textContent = "Cálculo indisponível";
+        $("future-rate-summary").textContent = "Cálculo indisponível";
         $("current-source-summary").textContent = "Base fiscal ainda não cadastrada";
         $("future-source-summary").textContent = "Base fiscal ainda não cadastrada";
         $("impact-current").textContent = "Não calculado";
         $("impact-2027").textContent = "Não calculado";
-        $("break-tax").textContent = "Não calculado";
-        $("break-tax-2027").textContent = "Não calculado";
+        $("break-tax").textContent = "Cálculo indisponível";
+        $("break-tax-2027").textContent = "Cálculo indisponível";
         $("break-profit").textContent = "Não calculado";
         $("break-net-margin").textContent = "Não calculada";
         $("break-profit-2027").textContent = "Não calculado";
@@ -766,9 +762,7 @@
             }
           }).catch(() => {
             backendConnected = false;
-            $("engine-status").textContent = "Base pública indisponível. Nenhuma alíquota foi estimada.";
-            $("current-rate-summary").textContent = "Não consultada";
-            $("future-rate-summary").textContent = "Não consultada";
+            showNoTaxRules("Não foi possível carregar a base pública de regras fiscais.");
           });
         });
       }
