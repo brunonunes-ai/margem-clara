@@ -564,7 +564,9 @@ function createTaxBackend(options = {}) {
       ["/cnpj-lookup.js", ["cnpj-lookup.js", "text/javascript; charset=utf-8"]],
       ["/premise-history.js", ["premise-history.js", "text/javascript; charset=utf-8"]],
       ["/tax-rules.json", ["tax-rules.json", "application/json; charset=utf-8"]],
-      ["/ads.txt", ["ads.txt", "text/plain; charset=utf-8"]]
+      ["/ads.txt", ["ads.txt", "text/plain; charset=utf-8"]],
+      ["/privacidade.html", ["privacidade.html", "text/html; charset=utf-8"]],
+      ["/consent.js", ["consent.js", "text/javascript; charset=utf-8"]]
     ]);
     if (request.method === "GET" && staticFiles.has(url.pathname)) {
       const [filename, contentType] = staticFiles.get(url.pathname);

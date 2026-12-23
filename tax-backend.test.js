@@ -118,8 +118,9 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.match(page, /<title>Calculadora Reforma Tributária \| Preço e margem gratuitos<\/title>/);
     assert.match(page, /Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado\./);
     assert.match(page, /Tributos por venda indisponíveis/);
-    const adsenseScripts = page.match(/https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-6675017048254567/g) || [];
-    assert.equal(adsenseScripts.length, 1);
+    assert.doesNotMatch(page, /https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/);
+    assert.match(page, /<a href="\/privacidade\.html">Política de Privacidade<\/a>/);
+    assert.match(page, /<script src="consent\.js"><\/script>/);
     assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/pagead2\.googlesyndication\.com/);
     assert.equal(await fs.readFile(path.join(__dirname, "CNAME"), "utf8"), "calculadoranovareforma.com.br\n");
     assert.match(pageResponse.headers.get("content-security-policy"), /https:\/\/brasilapi\.com\.br/);
@@ -146,6 +147,17 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.equal(adsResponse.status, 200);
     assert.equal(adsResponse.headers.get("content-type"), "text/plain; charset=utf-8");
     assert.equal(await adsResponse.text(), "google.com, pub-6675017048254567, DIRECT, f08c47fec0942fa0\n");
+
+    const privacyResponse = await fetch(`${baseUrl}/privacidade.html`);
+    assert.equal(privacyResponse.status, 200);
+    const privacyText = await privacyResponse.text();
+    assert.match(privacyText, /Política de Privacidade/);
+    assert.match(privacyText, /BrasilAPI/);
+    assert.match(privacyText, /Google AdSense/);
+
+    const consentResponse = await fetch(`${baseUrl}/consent.js`);
+    assert.equal(consentResponse.status, 200);
+    assert.match(await consentResponse.text(), /ca-pub-6675017048254567/);
   });
 });
 

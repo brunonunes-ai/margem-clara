@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f2">
+  <meta name="description" content="Política de privacidade da Calculadora Nova Reforma.">
+  <title>Política de Privacidade | Calculadora Nova Reforma</title>
+  <style>
+    :root { color-scheme: light; --ink:#17231d; --muted:#6d7870; --paper:#fff; --canvas:#f5f6f2; --green:#226b4b; --line:#e5e9e3; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { max-width:820px; margin:auto; padding:32px 20px 48px; }
+    article { padding:28px; background:var(--paper); border:1px solid var(--line); border-radius:18px; }
+    h1 { margin-top:0; font-size:clamp(28px,5vw,42px); line-height:1.15; }
+    h2 { margin:28px 0 8px; font-size:20px; }
+    p, li { color:#3f4d44; }
+    a { color:var(--green); }
+    .meta { color:var(--muted); font-size:14px; }
+    .notice { border-left:4px solid var(--green); padding:12px 14px; background:#eef5f0; }
+    button { margin-top:12px; padding:10px 14px; color:#fff; background:var(--green); border:0; border-radius:8px; font:inherit; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <article>
+      <p><a href="./">← Voltar para a Calculadora Nova Reforma</a></p>
+      <h1>Política de Privacidade</h1>
+      <p class="meta">Última atualização: 23 de dezembro de 2026.</p>
+
+      <p class="notice">Esta política explica o tratamento de dados realizado pela Calculadora Nova Reforma. Ela não substitui orientação jurídica ou tributária. Resultados podem ser estimativas e não substituem apuração fiscal.</p>
+
+      <h2>1. Responsável e contato</h2>
+      <p>O responsável pelo tratamento no contexto deste portal é identificado pelo titular do repositório público <a href="https://github.com/brunonunes-ai/margem-clara" rel="noopener noreferrer">brunonunes-ai/margem-clara</a>. Para solicitações sobre privacidade, abra uma issue no repositório ou use o canal de contato publicado pelo titular. Não envie CNPJ, documentos, preços ou dados pessoais em issues públicas.</p>
+
+      <h2>2. Dados que podem ser informados</h2>
+      <ul>
+        <li>CNPJ, razão social e fantasia obtidos de cadastro público, somente quando a consulta é iniciada pelo usuário.</li>
+        <li>Dados comerciais e fiscais digitados na calculadora: custos, preços, canal de venda, regime, atividade, estados, municípios, datas e outras premissas.</li>
+        <li>Versões das premissas criadas pelo usuário em seu próprio navegador.</li>
+      </ul>
+      <p>O site não solicita senha, dados bancários ou documentos pessoais na calculadora. Não se deve inserir dados não necessários à simulação.</p>
+
+      <h2>3. CNPJ e BrasilAPI</h2>
+      <p>Ao digitar um CNPJ válido, o navegador envia esse número diretamente à BrasilAPI para consulta de dados cadastrais públicos. A BrasilAPI recebe o CNPJ consultado e pode registrar dados técnicos da requisição conforme suas próprias políticas. O resultado pode preencher nome, CNAE, estado e regime indicado pela base. A consulta é opcional e pode não ocorrer.</p>
+
+      <h2>4. Armazenamento no navegador</h2>
+      <p>A funcionalidade “Versões das premissas” usa <code>localStorage</code>. Os valores ficam no navegador e dispositivo utilizados, sem sincronização pelo nosso sistema. Eles podem continuar armazenados até serem excluídos pelo usuário ou pela limpeza dos dados do navegador. A opção de restaurar premissas não envia esses dados ao Google.</p>
+      <p>Uma preferência de anúncios e cookies também pode ser guardada no navegador. Você pode alterá-la neste aviso ou removê-la pela opção abaixo.</p>
+      <button type="button" id="clear-ad-consent">Redefinir preferência de anúncios</button>
+
+      <h2>5. Publicidade e Google AdSense</h2>
+      <p>O site pode usar o Google AdSense e o script de anúncios automáticos do publisher <code>pub-6675017048254567</code>. O script não é carregado antes de o usuário escolher aceitar anúncios ou conceder outra preferência disponível no aviso de cookies.</p>
+      <p>Quando autorizado, o Google pode usar cookies, identificadores ou informações técnicas do dispositivo e do navegador para medir, limitar ou personalizar anúncios, inclusive com base em visitas a este ou a outros sites. A personalização depende da configuração regional e das opções disponíveis pelo Google.</p>
+      <p>O AdSense pode compartilhar ou processar endereços IP, identificadores de publicidade, dados de navegação e interações publicitárias. Leia a <a href="https://policies.google.com/privacy" rel="noopener noreferrer">Política de Privacidade do Google</a> e as <a href="https://support.google.com/adsense/answer/9012903" rel="noopener noreferrer">informações do Google sobre dados dos anúncios</a>.</p>
+
+      <h2>6. Integrações e serviços externos</h2>
+      <p>A consulta de CNPJ usa a BrasilAPI. Quando ativos, os scripts do Google AdSense usam serviços do Google. GitHub Pages hospeda os arquivos públicos e pode processar registros técnicos e endereços IP para entrega, segurança e operação da hospedagem. Links externos seguem as políticas desses serviços.</p>
+      <p>O projeto pode fornecer monitoramento de fontes oficiais em ambiente administrativo separado. Esse recurso não envia os dados digitados na calculadora para uma análise de IA. Capturas, textos e credenciais administrativas não são expostos publicamente.</p>
+
+      <h2>7. Finalidades</h2>
+      <ul>
+        <li>Executar cálculos de margem e, quando disponíveis, exibir informações fiscais.</li>
+        <li>Preencher automaticamente dados cadastrais solicitados pelo usuário.</li>
+        <li>Salvar versões de premissas no dispositivo do usuário.</li>
+        <li>Manter segurança, disponibilidade e prevenção de abuso.</li>
+        <li>Financiar o acesso gratuito por publicidade, quando o usuário autoriza o carregamento dos anúncios.</li>
+      </ul>
+
+      <h2>8. Bases e compartilhamento</h2>
+      <p>O tratamento pode se apoiar no consentimento do usuário para publicidade, na execução de solicitação realizada pelo usuário e no legítimo interesse em segurança e funcionamento. Dados podem ser processados por provedores necessários à hospedagem e à consulta cadastral ou publicitária. Não vendemos dados digitados nesta calculadora.</p>
+
+      <h2>9. Seus direitos</h2>
+      <p>Nos termos da LGPD, você pode solicitar confirmação de tratamento, acesso, correção, anonimização, eliminação, portabilidade ou informação sobre compartilhamento, além de retirar consentimento quando aplicável. Para dados inseridos na calculadora, use “Excluir” no histórico ou limpe os dados do navegador. Para dados processados pelo Google ou pela BrasilAPI, utilize os canais desses provedores.</p>
+      <p>Solicitações ao responsável podem ser feitas pelo canal indicado pelo titular no repositório público. Não envie dados sensíveis em uma issue pública.</p>
+
+      <h2>10. Crianças e menores</h2>
+      <p>O site não é destinado especificamente a crianças. Não solicite que menores forneçam dados pessoais ou cadastrais.</p>
+
+      <h2>11. Atualizações</h2>
+      <p>Esta política pode ser atualizada para refletir funcionalidades, provedores ou requisitos legais. A data no início indica a versão atual.</p>
+    </article>
+  </main>
+  <script src="consent.js"></script>
+  <script>
+    document.getElementById("clear-ad-consent").addEventListener("click", function () {
+      try { localStorage.removeItem("calculadora-nova-reforma.cookie-consent.v1"); } catch (_) {}
+      this.textContent = "Preferência redefinida";
+      this.disabled = true;
+    });
+  </script>
+</body>
+</html>
