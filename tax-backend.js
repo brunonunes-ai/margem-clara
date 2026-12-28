@@ -565,6 +565,7 @@ function createTaxBackend(options = {}) {
       ["/tax-engine.js", ["tax-engine.js", "text/javascript; charset=utf-8"]],
       ["/manual-tax.js", ["manual-tax.js", "text/javascript; charset=utf-8"]],
       ["/das-mei-2026.js", ["das-mei-2026.js", "text/javascript; charset=utf-8"]],
+      ["/simples-comercio-2026.js", ["simples-comercio-2026.js", "text/javascript; charset=utf-8"]],
       ["/cnpj-lookup.js", ["cnpj-lookup.js", "text/javascript; charset=utf-8"]],
       ["/premise-history.js", ["premise-history.js", "text/javascript; charset=utf-8"]],
       ["/tax-rules.json", ["tax-rules.json", "application/json; charset=utf-8"]],

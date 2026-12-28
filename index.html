@@ -508,6 +508,29 @@
           <div class="break-row"><span id="break-margin-future-label">Margem após tributos em 2027</span><strong id="break-net-margin-2027">—</strong></div>
         </div>
         <div class="callout"><span class="bulb" aria-hidden="true">i</span><span id="insight">O lucro líquido e a diferença tributária de 2027 aparecem quando houver regras aprovadas para os dois períodos.</span></div>
+        <div class="breakdown" aria-labelledby="simples-title">
+          <h3 id="simples-title">Estimativa mensal do Simples Nacional — comércio, 2026</h3>
+          <p class="hint">DAS unificado demonstrativo para a primeira faixa do Anexo I, separado da venda. Inclui também IRPJ, CSLL e contribuição previdenciária; não é apenas imposto sobre consumo. Não apura valor devido nem substitui o PGDAS-D ou orientação profissional. A revisão por IA não garante correção fiscal.</p>
+          <div class="field-grid" style="margin-top: 12px">
+            <div class="field">
+              <label for="simples-competence">Competência do mês</label>
+              <input id="simples-competence" type="month" min="2026-01" max="2026-12">
+            </div>
+            <div class="field">
+              <label for="simples-monthly-revenue">Receita bruta do comércio no mês</label>
+              <div class="input-wrap"><span class="prefix">R$</span><input id="simples-monthly-revenue" class="with-prefix" type="number" min="0.01" max="180000" step="0.01"></div>
+            </div>
+            <div class="field full">
+              <p class="hint">Informe no campo “Faturamento bruto (últimos 12 meses)” a receita dos 12 meses anteriores à competência. O cálculo aceita até R$ 180 mil nessa receita e na receita mensal.</p>
+              <label for="simples-conditions">Confirma todas as condições abaixo?</label>
+              <select id="simples-conditions"><option value="">Selecione</option><option value="yes">Sim, confirmo todas</option><option value="no">Não ou não sei</option></select>
+              <p class="hint">Empresa optante pelo Simples há pelo menos 12 meses completos; receita mensal exclusivamente de comércio enquadrado no Anexo I, tributada integralmente no DAS, sem segregação, isenção, redução, imunidade, substituição tributária, tributação monofásica, retenção ou recolhimento à parte; sem situação especial ou impedimento de recolhimento do ICMS no DAS. A receita informada observa as regras fiscais de receita bruta. Outros casos não são cobertos.</p>
+            </div>
+          </div>
+          <div class="history-actions"><button type="button" id="calculate-simples">Estimar DAS mensal</button></div>
+          <p class="hint" id="simples-result" role="status" aria-live="polite" style="white-space: pre-line">Informe as premissas para estimar.</p>
+          <p class="hint"><a href="https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48430" target="_blank" rel="noopener noreferrer">Fonte: Anexo I da Resolução CGSN nº 140/2018</a>. A tabela e as condições não foram homologadas por contador neste projeto.</p>
+        </div>
         <div class="breakdown" aria-labelledby="das-mei-title">
           <h3 id="das-mei-title">Estimativa mensal do DAS-MEI geral — 2026</h3>
           <p class="hint">Valor fixo mensal, separado da venda. Não verifica o enquadramento nem calcula saldo a pagar, pagamentos já feitos, multas, juros ou situações especiais. Para gerar ou conferir a guia, consulte o PGMEI.</p>
@@ -582,6 +605,7 @@
   <script src="tax-engine.js"></script>
   <script src="manual-tax.js"></script>
   <script src="das-mei-2026.js"></script>
+  <script src="simples-comercio-2026.js"></script>
   <script src="premise-history.js"></script>
   <script>
     (() => {
@@ -602,6 +626,7 @@
       let cnpjLookupController = null;
       let cnpjLookupRequestId = 0;
       let fiscalDatasetVersion = "não carregada";
+      let simplesCalculatedInputs = null;
       const value = (id) => Math.max(0, Number($(id).value) || 0);
       const rawNumber = (id) => $(id).value.trim() === "" ? null : Number($(id).value);
       const fmt = (amount) => money.format(Number.isFinite(amount) ? amount : 0);
@@ -674,6 +699,7 @@
       }
 
       function render() {
+        invalidateSimplesResult();
         const futureYear = $("comparison-year").value;
         $("future-tax-year").textContent = futureYear;
         $("future-impact-year").textContent = futureYear;
@@ -1172,6 +1198,35 @@
           $("mei-result").textContent = "Premissas alteradas. Estime novamente o DAS mensal.";
         });
       }
+      function simplesInputs() {
+        return {
+          competence: $("simples-competence").value,
+          regime: $("tax-regime").value,
+          kind,
+          eligible: $("simples-conditions").value,
+          revenue12m: $("revenue-12m").value,
+          monthlyRevenue: $("simples-monthly-revenue").value
+        };
+      }
+
+      function invalidateSimplesResult() {
+        if (simplesCalculatedInputs !== null && JSON.stringify(simplesInputs()) !== simplesCalculatedInputs) {
+          $("simples-result").textContent = "Premissas alteradas. Estime novamente o DAS mensal.";
+          simplesCalculatedInputs = null;
+        }
+      }
+
+      for (const id of ["simples-competence", "simples-monthly-revenue", "simples-conditions"]) {
+        $(id).addEventListener("input", invalidateSimplesResult);
+      }
+      $("calculate-simples").addEventListener("click", () => {
+        const premises = simplesInputs();
+        const result = SimplesComercio2026.estimate(premises);
+        simplesCalculatedInputs = JSON.stringify(premises);
+        $("simples-result").textContent = result.status === "estimated"
+          ? `Estimativa do DAS unificado para ${result.competence}: ${fmt(result.amount)}\nReceita mensal informada: ${fmt(Number($("simples-monthly-revenue").value))} × 4% (1ª faixa do Anexo I).\nDemonstrativo, sem valor fiscal; não é valor devido. Confira no PGDAS-D.`
+          : `Cálculo indisponível: ${result.message}`;
+      });
       $("calculate-mei").addEventListener("click", () => {
         const result = DasMei2026.estimateDasMei2026({
           competence: $("mei-competence").value,

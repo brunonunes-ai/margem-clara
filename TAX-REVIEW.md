@@ -2,7 +2,7 @@
 
 ## Estado
 
-Os cálculos tributários por venda estão desativados. `tax-rules.json` não contém regras aprovadas e a trava impede o backend de simular tributos por venda, expor regras ou aprovar propostas. Não altere `calculationEnabled` para `true` para contornar esta revisão. A estimativa mensal do DAS-MEI geral de 2026 é um módulo separado e limitado, descrito no README; não calcula o imposto de uma venda nem confirma o enquadramento.
+Os cálculos tributários por venda estão desativados. `tax-rules.json` não contém regras aprovadas e a trava impede o backend de simular tributos por venda, expor regras ou aprovar propostas. Não altere `calculationEnabled` para `true` para contornar esta revisão. As estimativas mensais independentes para DAS-MEI geral e para comércio no Simples Nacional em 2026 são limitadas conforme o README; não calculam imposto de uma venda, não confirmam enquadramento e não foram homologadas por contador.
 
 O objetivo solicitado é uma estimativa orientativa por venda para MEI, Simples Nacional, Lucro Presumido e Lucro Real, cobrindo produtos e serviços. A infraestrutura agora exige regras tipadas, escopo explícito, entradas obrigatórias, vigência, fonte e arredondamento; separa tributos calculados na operação de rateios gerenciais de tributos de período e registra as entradas usadas na memória de cálculo. Os tipos genéricos disponíveis (taxa por operação, taxa efetiva progressiva e rateio por participação na receita do período) não são regras oficiais e não modelam, sozinhos, os regimes tributários. Não publique taxas genéricas nem trate os mecanismos como apuração fiscal.
 

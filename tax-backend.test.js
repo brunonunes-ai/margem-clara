@@ -164,6 +164,10 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.equal(meiResponse.status, 200);
     assert.match(await meiResponse.text(), /estimateDasMei2026/);
 
+    const simplesResponse = await fetch(`${baseUrl}/simples-comercio-2026.js`);
+    assert.equal(simplesResponse.status, 200);
+    assert.match(await simplesResponse.text(), /initializeSimplesComercio2026/);
+
     const historyResponse = await fetch(`${baseUrl}/premise-history.js`);
     assert.equal(historyResponse.status, 200);
     assert.match(await historyResponse.text(), /PremiseHistory/);
