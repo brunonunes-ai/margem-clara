@@ -156,10 +156,6 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.equal(scriptResponse.status, 200);
     assert.match(await scriptResponse.text(), /lookupCnpj/);
 
-    const manualTaxResponse = await fetch(`${baseUrl}/manual-tax.js`);
-    assert.equal(manualTaxResponse.status, 200);
-    assert.match(await manualTaxResponse.text(), /initializeManualTax/);
-
     const meiResponse = await fetch(`${baseUrl}/das-mei-2026.js`);
     assert.equal(meiResponse.status, 200);
     assert.match(await meiResponse.text(), /estimateDasMei2026/);

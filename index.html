@@ -192,7 +192,7 @@
     <div class="eyebrow">Portal de ferramentas gratuitas</div>
     <h1>Preço certo. Decisão clara.</h1>
     <p class="intro">Para MEIs, vendedores, comerciantes, prestadores de serviços, contadores e pequenos empresários. Compare preços, custos e margens antes dos tributos, sem assinatura ou cobrança.</p>
-    <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Tributos por venda indisponíveis.</strong> A margem antes dos impostos e uma simulação com percentuais informados por você são exibidas separadamente. A simulação manual não é cálculo fiscal. O DAS-MEI de 2026 pode ser estimado separadamente por mês nas condições informadas.</span></div>
+    <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Tributos por venda indisponíveis.</strong> A margem é calculada antes dos impostos. As estimativas mensais de MEI e Simples são calculadas separadamente, nas condições informadas, e não incluem a reforma.</span></div>
 
     <aside class="lilas-banner" aria-labelledby="lilas-banner-title">
       <div class="lilas-banner-header">
@@ -219,7 +219,9 @@
       <button type="button" class="active" id="buyer-b2c-tab" role="tab" aria-selected="true" aria-controls="buyer-b2c-panel">Venda para pessoa física</button>
       <button type="button" id="buyer-b2b-tab" role="tab" aria-selected="false" aria-controls="buyer-b2b-panel" tabindex="-1">Venda entre empresas</button>
     </div>
-    <p class="buyer-hint">As alíquotas manuais são separadas por aba. Os preços, custos e demais dados são compartilhados entre as abas.</p>
+    <div id="buyer-b2c-panel" role="tabpanel" aria-labelledby="buyer-b2c-tab" class="buyer-hint">Venda para pessoa física selecionada. Preços, custos e demais dados são compartilhados entre as abas.</div>
+    <div id="buyer-b2b-panel" role="tabpanel" aria-labelledby="buyer-b2b-tab" class="buyer-hint" hidden>Venda entre empresas selecionada. Preços, custos e demais dados são compartilhados entre as abas.</div>
+    <input id="buyer-type" type="hidden" value="b2c">
 
     <div class="layout">
       <section class="card form-card" aria-labelledby="form-title">
@@ -233,32 +235,6 @@
         </div>
 
         <div class="field-grid">
-          <div class="field full">
-            <div class="subsection">Simulação manual de impostos</div>
-            <p class="hint">Informe uma alíquota total para cada período. São hipóteses suas, não alíquotas oficiais nem impostos apurados. Deixe em branco para não calcular; informe 0 para simular zero.</p>
-            <p class="hint">Aplicamos cada percentual ao preço do cenário selecionado, sem ajustar descontos, frete, devoluções ou quantidade. Confira se essa base é adequada com seu contador.</p>
-            <input id="buyer-type" type="hidden" value="b2c">
-            <div id="buyer-b2c-panel" role="tabpanel" aria-labelledby="buyer-b2c-tab" class="field-grid">
-              <div class="field">
-                <label for="b2c-current-rate">Pessoa física · alíquota atual</label>
-                <div class="input-wrap"><input class="with-suffix" id="b2c-current-rate" type="number" min="0" max="100" step="any" placeholder="Informe"><span class="suffix">%</span></div>
-              </div>
-              <div class="field">
-                <label for="b2c-future-rate">Pessoa física · alíquota do ano comparado</label>
-                <div class="input-wrap"><input class="with-suffix" id="b2c-future-rate" type="number" min="0" max="100" step="any" placeholder="Informe"><span class="suffix">%</span></div>
-              </div>
-            </div>
-            <div id="buyer-b2b-panel" role="tabpanel" aria-labelledby="buyer-b2b-tab" class="field-grid" hidden>
-              <div class="field">
-                <label for="b2b-current-rate">Empresa · alíquota atual</label>
-                <div class="input-wrap"><input class="with-suffix" id="b2b-current-rate" type="number" min="0" max="100" step="any" placeholder="Informe"><span class="suffix">%</span></div>
-              </div>
-              <div class="field">
-                <label for="b2b-future-rate">Empresa · alíquota do ano comparado</label>
-                <div class="input-wrap"><input class="with-suffix" id="b2b-future-rate" type="number" min="0" max="100" step="any" placeholder="Informe"><span class="suffix">%</span></div>
-              </div>
-            </div>
-          </div>
           <div class="field full">
             <label for="item-name" id="name-label">Nome do produto</label>
             <input id="item-name" value="Calça jeans" autocomplete="off">
@@ -472,20 +448,6 @@
           </article>
         </div>
 
-        <section class="breakdown" aria-labelledby="manual-title">
-          <h3 id="manual-title">Simulação manual — <span id="manual-buyer">pessoa física</span></h3>
-          <p class="hint">Estimativa ilustrativa calculada com os percentuais informados por você. Não é cálculo fiscal, nem valor devido. A base é o preço do cenário selecionado.</p>
-          <div class="break-row"><span>Base utilizada</span><strong id="manual-base">—</strong></div>
-          <div class="break-row"><span>Imposto hipotético atual</span><strong id="manual-current-tax">Informe a alíquota</strong></div>
-          <div class="break-row"><span>Contribuição após imposto hipotético atual</span><strong id="manual-current-profit">—</strong></div>
-          <div class="break-row"><span>Margem após imposto hipotético atual</span><strong id="manual-current-margin">—</strong></div>
-          <div class="break-row"><span>Imposto hipotético em <span class="manual-year">2027</span></span><strong id="manual-future-tax">Informe a alíquota</strong></div>
-          <div class="break-row"><span>Contribuição após imposto hipotético em <span class="manual-year">2027</span></span><strong id="manual-future-profit">—</strong></div>
-          <div class="break-row"><span>Margem após imposto hipotético em <span class="manual-year">2027</span></span><strong id="manual-future-margin">—</strong></div>
-          <div class="break-row total"><span>Diferença de imposto hipotético</span><strong id="manual-difference">—</strong></div>
-          <p class="hint" id="manual-status" role="status"></p>
-        </section>
-
         <div class="breakdown">
           <h3 id="breakdown-title">Margem — consumidor final</h3>
           <div class="breakdown-section-title">Resultado da margem</div>
@@ -527,13 +489,13 @@
               <p class="hint">Empresa optante pelo Simples há pelo menos 12 meses completos; receita mensal exclusivamente de comércio enquadrado no Anexo I, tributada integralmente no DAS, sem segregação, isenção, redução, imunidade, substituição tributária, tributação monofásica, retenção ou recolhimento à parte; sem situação especial ou impedimento de recolhimento do ICMS no DAS. A receita informada observa as regras fiscais de receita bruta. Outros casos não são cobertos.</p>
             </div>
           </div>
-          <div class="history-actions"><button type="button" id="calculate-simples">Estimar DAS mensal</button></div>
+          <p class="hint">O resultado atualiza automaticamente ao preencher as premissas.</p>
           <p class="hint" id="simples-result" role="status" aria-live="polite" style="white-space: pre-line">Informe as premissas para estimar.</p>
           <p class="hint"><a href="https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48430" target="_blank" rel="noopener noreferrer">Fonte: Anexo I da Resolução CGSN nº 140/2018</a>. A tabela e as condições não foram homologadas por contador neste projeto.</p>
         </div>
         <div class="breakdown" aria-labelledby="das-mei-title">
           <h3 id="das-mei-title">Estimativa mensal do DAS-MEI geral — 2026</h3>
-          <p class="hint">Valor fixo mensal, separado da venda. Não verifica o enquadramento nem calcula saldo a pagar, pagamentos já feitos, multas, juros ou situações especiais. Para gerar ou conferir a guia, consulte o PGMEI.</p>
+          <p class="hint">Selecione MEI no regime tributário. Valor fixo mensal, separado da venda. Não verifica o enquadramento nem calcula saldo a pagar, pagamentos já feitos, multas, juros ou situações especiais. Para gerar ou conferir a guia, consulte o PGMEI.</p>
           <div class="field-grid" style="margin-top: 12px">
             <div class="field">
               <label for="mei-competence">Competência</label>
@@ -559,7 +521,7 @@
               <select id="mei-ordinary"><option value="">Selecione</option><option value="yes">Confirmo que não há</option><option value="no">Há situação especial ou não sei</option></select>
             </div>
           </div>
-          <div class="history-actions"><button type="button" id="calculate-mei">Estimar DAS mensal</button></div>
+          <p class="hint">O resultado atualiza automaticamente ao preencher as premissas.</p>
           <p class="hint" id="mei-result" role="status" aria-live="polite" style="white-space: pre-line">Informe as premissas para estimar.</p>
           <p class="hint"><a href="https://www8.receita.fazenda.gov.br/SimplesNacional/Noticias/NoticiaCompleta.aspx?id=c3b2044c-ff97-432a-b33c-ecf2a3df6dc3" target="_blank" rel="noopener noreferrer">Fonte: Receita Federal — valores do DAS-MEI para 2026</a>.</p>
         </div>
@@ -603,14 +565,13 @@
   <script src="consent.js"></script>
   <script src="cnpj-lookup.js"></script>
   <script src="tax-engine.js"></script>
-  <script src="manual-tax.js"></script>
   <script src="das-mei-2026.js"></script>
   <script src="simples-comercio-2026.js"></script>
   <script src="premise-history.js"></script>
   <script>
     (() => {
       const $ = (id) => document.getElementById(id);
-      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "company-label", "tax-regime", "company-state", "destination-state", "origin-municipality", "destination-municipality", "operation-date", "operation-nature", "buyer-type", "b2c-current-rate", "b2c-future-rate", "b2b-current-rate", "b2b-future-rate", "item-quantity", "discount-amount", "freight-amount", "return-amount", "period-type", "period-revenue", "period-tax-amount", "cnae", "tax-code", "revenue-12m", "payroll-12m", "comparison-year"].map($);
+      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "company-label", "tax-regime", "company-state", "destination-state", "origin-municipality", "destination-municipality", "operation-date", "operation-nature", "buyer-type", "item-quantity", "discount-amount", "freight-amount", "return-amount", "period-type", "period-revenue", "period-tax-amount", "cnae", "tax-code", "revenue-12m", "payroll-12m", "comparison-year"].map($);
       const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
       const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       $("operation-date").value = localToday;
@@ -626,7 +587,6 @@
       let cnpjLookupController = null;
       let cnpjLookupRequestId = 0;
       let fiscalDatasetVersion = "não carregada";
-      let simplesCalculatedInputs = null;
       const value = (id) => Math.max(0, Number($(id).value) || 0);
       const rawNumber = (id) => $(id).value.trim() === "" ? null : Number($(id).value);
       const fmt = (amount) => money.format(Number.isFinite(amount) ? amount : 0);
@@ -654,52 +614,9 @@
         }
       }
 
-      function renderManualTax(financials) {
-        const buyer = $("buyer-type").value;
-        $("manual-buyer").textContent = buyer === "b2b" ? "venda entre empresas" : "pessoa física";
-        document.querySelectorAll(".manual-year").forEach((element) => {
-          element.textContent = $("comparison-year").value;
-        });
-        const required = [`${selectedScenario}-price`, "direct-cost", "extra-cost", "machine-fee"];
-        if (selectedScenario === "ecommerce") required.push("ecommerce-fee");
-        const validInputs = required.every((id) => {
-          const input = $(id);
-          const number = rawNumber(id);
-          return !input.validity.badInput && number !== null && Number.isFinite(number) &&
-            number >= 0 && (!id.endsWith("-fee") || number <= 100);
-        });
-        const price = validInputs ? financials.price : NaN;
-        $("manual-base").textContent = validInputs && price > 0 ? fmt(price) : "Não calculada";
-        const results = {};
-        for (const period of ["current", "future"]) {
-          const input = $(`${buyer}-${period}-rate`);
-          const result = ManualTax.estimate({
-            price,
-            contribution: financials.contribution,
-            rate: input.validity.badInput ? "invalid" : input.value
-          });
-          results[period] = result;
-          const message = {
-            "missing-rate": "Informe a alíquota",
-            "invalid-rate": "Alíquota inválida",
-            "invalid-price": "Dados inválidos"
-          }[result.status];
-          $(`manual-${period}-tax`).textContent = result.status === "estimated"
-            ? `${fmt(result.tax)} (${result.percentage.toLocaleString("pt-BR", { maximumFractionDigits: 20 })}%)` : message;
-          $(`manual-${period}-profit`).textContent = result.status === "estimated" ? fmt(result.afterTax) : "—";
-          $(`manual-${period}-margin`).textContent = result.status === "estimated" ? pct(result.margin) : "—";
-        }
-        $("manual-difference").textContent = results.current.status === "estimated" && results.future.status === "estimated"
-          ? fmt(results.future.tax - results.current.tax) : "—";
-        $("manual-status").textContent = !validInputs || !(price > 0) || Object.values(results).some((result) => result.status === "invalid-price")
-          ? "Informe preço positivo e custos e taxas válidos para simular."
-          : Object.values(results).some((result) => result.status === "invalid-rate")
-          ? "Informe alíquotas entre 0% e 100%."
-          : "O resultado não considera tributos calculados pelo motor fiscal nem rateios do período.";
-      }
-
       function render() {
-        invalidateSimplesResult();
+        renderSimples();
+        renderMei();
         const futureYear = $("comparison-year").value;
         $("future-tax-year").textContent = futureYear;
         $("future-impact-year").textContent = futureYear;
@@ -735,7 +652,6 @@
         $("break-cost-total").textContent = fmt(totalCost);
         $("margin-profit-before").textContent = fmt(current.contribution);
         $("margin-percent-before").textContent = pct(current.margin);
-        renderManualTax(current);
         $("break-tax").textContent = "Cálculo indisponível";
         $("break-tax-2027").textContent = "Cálculo indisponível";
         $("break-profit").textContent = "Calculando...";
@@ -1156,7 +1072,7 @@
           $("cnpj-lookup-status").textContent = "Dados restaurados de uma versão salva. Consulte o CNPJ novamente para atualizar o cadastro.";
           selectedScenario = ["consumer", "reseller", "ecommerce"].includes(version.selectedScenario) ? version.selectedScenario : "consumer";
           savedPremises = capturePremises();
-          $("history-status").textContent = `Versão restaurada. Base fiscal ao salvar: ${version.datasetVersion || "não informada"}; base atual: ${fiscalDatasetVersion}. O motor fiscal usa regras atuais; a simulação manual usa as alíquotas restauradas.`;
+          $("history-status").textContent = `Versão restaurada. Base fiscal ao salvar: ${version.datasetVersion || "não informada"}; base atual: ${fiscalDatasetVersion}. O motor fiscal usa regras atuais.`;
           render();
         } catch (error) {
           reportHistoryError(error);
@@ -1193,11 +1109,6 @@
           render();
         });
       }
-      for (const id of ["mei-competence", "mei-active", "mei-activity", "mei-ordinary"]) {
-        $(id).addEventListener("change", () => {
-          $("mei-result").textContent = "Premissas alteradas. Estime novamente o DAS mensal.";
-        });
-      }
       function simplesInputs() {
         return {
           competence: $("simples-competence").value,
@@ -1209,25 +1120,19 @@
         };
       }
 
-      function invalidateSimplesResult() {
-        if (simplesCalculatedInputs !== null && JSON.stringify(simplesInputs()) !== simplesCalculatedInputs) {
-          $("simples-result").textContent = "Premissas alteradas. Estime novamente o DAS mensal.";
-          simplesCalculatedInputs = null;
-        }
-      }
-
-      for (const id of ["simples-competence", "simples-monthly-revenue", "simples-conditions"]) {
-        $(id).addEventListener("input", invalidateSimplesResult);
-      }
-      $("calculate-simples").addEventListener("click", () => {
+      function renderSimples() {
         const premises = simplesInputs();
         const result = SimplesComercio2026.estimate(premises);
-        simplesCalculatedInputs = JSON.stringify(premises);
         $("simples-result").textContent = result.status === "estimated"
           ? `Estimativa do DAS unificado para ${result.competence}: ${fmt(result.amount)}\nReceita mensal informada: ${fmt(Number($("simples-monthly-revenue").value))} × 4% (1ª faixa do Anexo I).\nDemonstrativo, sem valor fiscal; não é valor devido. Confira no PGDAS-D.`
           : `Cálculo indisponível: ${result.message}`;
-      });
-      $("calculate-mei").addEventListener("click", () => {
+      }
+
+      function renderMei() {
+        if ($("tax-regime").value !== "mei") {
+          $("mei-result").textContent = "Cálculo indisponível: selecione MEI no regime tributário.";
+          return;
+        }
         const result = DasMei2026.estimateDasMei2026({
           competence: $("mei-competence").value,
           meiActive: $("mei-active").value,
@@ -1246,8 +1151,14 @@
           both: "ICMS e ISS"
         }[$("mei-activity").value];
         $("mei-result").textContent = `Estimativa mensal para ${result.competence}: ${fmt(result.total)}\n${components}\nPremissas informadas: MEI geral ativo; incidência de ${activity}; sem isenção, remissão, afastamento ou outra situação especial.\nVersão: ${result.version}\nFundamento: ${result.legalReference}\nNão é valor devido nem substitui a consulta ao PGMEI.`;
-      });
-      $("cnpj").addEventListener("input", handleCnpjInput);
+      }
+      for (const id of ["simples-competence", "simples-monthly-revenue", "simples-conditions"]) {
+        $(id).addEventListener("input", renderSimples);
+      }
+      for (const id of ["mei-competence", "mei-active", "mei-activity", "mei-ordinary"]) {
+        $(id).addEventListener("input", renderMei);
+      }
+      $("cnpj").addEventListener("input", () => { handleCnpjInput(); render(); });
       $("split-payment").addEventListener("change", render);
       for (const scenario of ["consumer", "reseller", "ecommerce"]) {
         const card = $(`${scenario}-scenario`);
@@ -1283,7 +1194,6 @@
         $("tax-code").value = "";
         $("machine-fee").value = "2.5";
         $("ecommerce-fee").value = "12";
-        for (const id of ["b2c-current-rate", "b2c-future-rate", "b2b-current-rate", "b2b-future-rate"]) $(id).value = "";
         setBuyer("b2c");
         $("split-payment").checked = false;
         selectedScenario = "consumer";
