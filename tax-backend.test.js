@@ -126,11 +126,11 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.ok(advancedStart > 0);
     const advancedEnd = page.indexOf("</details>", advancedStart);
     assert.ok(advancedEnd > advancedStart);
-    for (const id of ["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee"]) {
+    for (const id of ["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee", "cnpj", "tax-regime", "revenue-12m"]) {
       const location = page.indexOf(`id="${id}"`);
       assert.ok(location > 0 && location < advancedStart, `${id} must be in the basic form`);
     }
-    for (const id of ["tax-regime", "comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"]) {
+    for (const id of ["comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"]) {
       const location = page.indexOf(`id="${id}"`);
       assert.ok(location > advancedStart && location < advancedEnd, `${id} must be in the advanced section`);
     }

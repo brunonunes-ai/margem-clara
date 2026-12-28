@@ -258,20 +258,13 @@
             <label for="machine-fee">Taxa da maquininha</label>
             <div class="input-wrap"><input class="with-suffix percent" id="machine-fee" type="number" min="0" max="100" step="0.1" value="2.5"><span class="suffix">%</span></div>
           </div>
-          <details id="advanced-fields" class="field full advanced-options">
-            <summary>Dados fiscais e outras opções</summary>
-            <div class="field-grid">
           <div class="subsection">Sua empresa</div>
           <div class="field full">
             <label for="cnpj">CNPJ da empresa</label>
             <input id="cnpj" inputmode="text" autocomplete="off" placeholder="00.000.000/0000-00" aria-describedby="cnpj-lookup-status">
-            <p class="hint">A consulta envia o CNPJ à BrasilAPI. CNAE e situação de MEI/Simples podem ser preenchidos automaticamente.</p>
+            <p class="hint">A consulta envia o CNPJ à BrasilAPI. CNAE e situação de MEI/Simples podem ser preenchidos automaticamente. Ao alterar o CNPJ, receitas e confirmações das estimativas mensais são limpas.</p>
             <p class="hint" id="cnpj-lookup-status" role="status" aria-live="polite"></p>
             <p id="company-name" style="margin: 8px 0 0; color: var(--green); font-size: 13px; font-weight: 750; white-space: pre-line;"></p>
-          </div>
-          <div class="field full">
-            <label for="company-label">Nome da empresa</label>
-            <input id="company-label" autocomplete="organization" placeholder="Preenchido pela consulta ou informe manualmente">
           </div>
           <div class="field">
             <label for="tax-regime">Regime tributário</label>
@@ -282,6 +275,17 @@
               <option value="lucro-presumido">Lucro Presumido</option>
               <option value="lucro-real">Lucro Real</option>
             </select>
+          </div>
+          <div class="field" id="revenue-12m-field" hidden>
+            <label for="revenue-12m">Faturamento bruto (últimos 12 meses)</label>
+            <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="revenue-12m" type="number" min="0" step="0.01" placeholder="Informe o valor"></div>
+          </div>
+          <details id="advanced-fields" class="field full advanced-options">
+            <summary>Dados fiscais e outras opções</summary>
+            <div class="field-grid">
+          <div class="field full">
+            <label for="company-label">Nome da empresa</label>
+            <input id="company-label" autocomplete="organization" placeholder="Preenchido pela consulta ou informe manualmente">
           </div>
           <div class="field">
             <label for="company-state">UF da empresa</label>
@@ -341,10 +345,6 @@
           <div class="field">
             <label for="return-amount">Devoluções na operação</label>
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="return-amount" type="number" min="0" step="0.01" value="0"></div>
-          </div>
-          <div class="field">
-            <label for="revenue-12m">Faturamento bruto (últimos 12 meses)</label>
-            <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="revenue-12m" type="number" min="0" step="0.01" placeholder="Informe o valor"></div>
           </div>
           <div class="field">
             <label for="payroll-12m">Folha de pagamento (12 meses)</label>
@@ -479,9 +479,10 @@
           <div class="break-row"><span id="break-margin-future-label">Margem após tributos em 2027</span><strong id="break-net-margin-2027">—</strong></div>
         </div>
         <div class="callout"><span class="bulb" aria-hidden="true">i</span><span id="insight">O lucro líquido e a diferença tributária de 2027 aparecem quando houver regras aprovadas para os dois períodos.</span></div>
-        <details id="monthly-estimates" class="advanced-options monthly-estimates">
+        <details id="monthly-estimates" class="advanced-options monthly-estimates" open>
           <summary>Estimativas mensais de impostos (MEI e Simples)</summary>
-        <div class="breakdown" aria-labelledby="simples-title">
+          <p class="hint" id="monthly-regime-hint">Selecione MEI ou Simples Nacional no regime tributário para ver a estimativa mensal de 2026.</p>
+        <div id="simples-panel" class="breakdown" aria-labelledby="simples-title" hidden>
           <h3 id="simples-title">Estimativa mensal do Simples Nacional — comércio, 2026</h3>
           <p class="hint">DAS unificado demonstrativo para a primeira faixa do Anexo I, separado da venda. Inclui também IRPJ, CSLL e contribuição previdenciária; não é apenas imposto sobre consumo. Não apura valor devido nem substitui o PGDAS-D ou orientação profissional. A revisão por IA não garante correção fiscal.</p>
           <div class="field-grid" style="margin-top: 12px">
@@ -504,7 +505,7 @@
           <p class="hint" id="simples-result" role="status" aria-live="polite" style="white-space: pre-line">Informe as premissas para estimar.</p>
           <p class="hint"><a href="https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48430" target="_blank" rel="noopener noreferrer">Fonte: Anexo I da Resolução CGSN nº 140/2018</a>. A tabela e as condições não foram homologadas por contador neste projeto.</p>
         </div>
-        <div class="breakdown" aria-labelledby="das-mei-title">
+        <div id="mei-panel" class="breakdown" aria-labelledby="das-mei-title" hidden>
           <h3 id="das-mei-title">Estimativa mensal do DAS-MEI geral — 2026</h3>
           <p class="hint">Selecione MEI no regime tributário. Valor fixo mensal, separado da venda. Não verifica o enquadramento nem calcula saldo a pagar, pagamentos já feitos, multas, juros ou situações especiais. Para gerar ou conferir a guia, consulte o PGMEI.</p>
           <div class="field-grid" style="margin-top: 12px">
@@ -592,7 +593,7 @@
       let selectedScenario = "consumer";
       let displayedBuyer = "b2c";
       const advancedState = {
-        b2c: { fields: false, estimates: false },
+        b2c: { fields: false, estimates: true },
         b2b: { fields: true, estimates: true }
       };
       let backendConnected = false;
@@ -604,6 +605,7 @@
       let cnpjLookupController = null;
       let cnpjLookupRequestId = 0;
       let fiscalDatasetVersion = "não carregada";
+      let displayedRegime = "";
       const value = (id) => Math.max(0, Number($(id).value) || 0);
       const rawNumber = (id) => $(id).value.trim() === "" ? null : Number($(id).value);
       const fmt = (amount) => money.format(Number.isFinite(amount) ? amount : 0);
@@ -646,6 +648,15 @@
       }
 
       function render() {
+        const regime = $("tax-regime").value;
+        if (regime !== displayedRegime) {
+          if (regime === "mei" || regime === "simples-nacional") $("monthly-estimates").open = true;
+          displayedRegime = regime;
+        }
+        $("revenue-12m-field").hidden = displayedBuyer === "b2c" && regime !== "simples-nacional";
+        $("mei-panel").hidden = displayedBuyer === "b2c" && regime !== "mei";
+        $("simples-panel").hidden = displayedBuyer === "b2c" && regime !== "simples-nacional";
+        $("monthly-regime-hint").hidden = displayedBuyer !== "b2c" || regime === "mei" || regime === "simples-nacional";
         renderSimples();
         renderMei();
         const futureYear = $("comparison-year").value;
@@ -970,6 +981,12 @@
         }
       }
 
+      function clearMonthlyPremises() {
+        for (const id of ["revenue-12m", "simples-monthly-revenue", "simples-conditions", "mei-active", "mei-activity", "mei-ordinary"]) {
+          $(id).value = "";
+        }
+      }
+
       function handleCnpjInput() {
         const cnpj = CnpjLookup.normalizeCnpj($("cnpj").value);
         cnpjLookupRequestId += 1;
@@ -983,6 +1000,7 @@
         $("cnae-description").textContent = "";
         $("company-state").value = "";
         $("tax-regime").value = "";
+        clearMonthlyPremises();
         if (!cnpj) {
           $("cnpj-lookup-status").textContent = "";
           $("company-name").textContent = "";
@@ -1092,6 +1110,7 @@
           window.clearTimeout(cnpjLookupTimer);
           if (cnpjLookupController) cnpjLookupController.abort();
           setKind(version.kind === "service" ? "service" : "product");
+          clearMonthlyPremises();
           inputs.forEach((input) => {
             input.value = typeof version.values[input.id] === "string"
               ? version.values[input.id]
@@ -1216,6 +1235,7 @@
         setKind("product");
         $("cnpj").value = "";
         $("tax-regime").value = "";
+        clearMonthlyPremises();
         $("company-label").value = "";
         $("company-state").value = "";
         $("cnae").value = "";
