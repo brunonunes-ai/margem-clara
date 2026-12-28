@@ -128,7 +128,11 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.match(page, /Tributos por venda indisponíveis/);
     assert.match(page, /<aside class="lilas-banner" aria-labelledby="lilas-banner-title">/);
     assert.match(page, /Publicidade/);
-    assert.match(page, /Lilas Brechic/);
+    assert.match(page, /<img class="lilas-banner-logo" src="assets\/lilas-brechic-logo\.jpg" alt="Lila’s Brechic"/);
+    assert.match(page, /Um novo conceito em Brechó!/);
+    assert.match(page, /Compramos e vendemos roupas em perfeito estado\./);
+    assert.match(page, /Moda Sustentável\./);
+    assert.match(page, /Garimpos únicos, perfeitos e acessíveis\./);
     assert.match(page, /href="https:\/\/www\.instagram\.com\/lilasbrechic\/" target="_blank" rel="noopener noreferrer sponsored"/);
     assert.ok(page.indexOf('class="lilas-banner"') < page.indexOf('class="layout"'));
     assert.doesNotMatch(page, /https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/);
@@ -142,6 +146,11 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.equal(bannerCss.status, 200);
     assert.match(bannerCss.headers.get("content-type"), /^text\/css/);
     assert.match(await bannerCss.text(), /prefers-reduced-motion/);
+
+    const logoResponse = await fetch(`${baseUrl}/assets/lilas-brechic-logo.jpg`);
+    assert.equal(logoResponse.status, 200);
+    assert.equal(logoResponse.headers.get("content-type"), "image/jpeg");
+    assert.deepEqual(Buffer.from(await logoResponse.arrayBuffer()), await fs.readFile(path.join(__dirname, "assets/lilas-brechic-logo.jpg")));
 
     const scriptResponse = await fetch(`${baseUrl}/cnpj-lookup.js`);
     assert.equal(scriptResponse.status, 200);

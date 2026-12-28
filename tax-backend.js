@@ -560,6 +560,7 @@ function createTaxBackend(options = {}) {
       ["/index.html", ["index.html", "text/html; charset=utf-8"]],
       ["/margem-clara.html", ["index.html", "text/html; charset=utf-8"]],
       ["/lilas-brechic-banner.css", ["lilas-brechic-banner.css", "text/css; charset=utf-8"]],
+      ["/assets/lilas-brechic-logo.jpg", ["assets/lilas-brechic-logo.jpg", "image/jpeg"]],
       ["/assets/vegas-tech-logo.png", ["assets/vegas-tech-logo.png", "image/png"]],
       ["/tax-engine.js", ["tax-engine.js", "text/javascript; charset=utf-8"]],
       ["/das-mei-2026.js", ["das-mei-2026.js", "text/javascript; charset=utf-8"]],
