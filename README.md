@@ -2,6 +2,8 @@
 
 O acesso às calculadoras é gratuito, sem assinatura ou cobrança. O portal é voltado a MEIs, vendedores, comerciantes, prestadores de serviços, contadores e pequenos empresários. A calculadora de margem mostra valores **antes dos tributos**. Uma estimativa mensal separada do DAS-MEI geral de 2026 está disponível apenas nas condições informadas, sem homologação.
 
+O laboratório tributário experimental do regime regular está documentado em [`rtc-integration/README.md`](rtc-integration/README.md). Ele não está integrado ao site público nem autorizado para produção.
+
 ## Publicidade e patrocínios
 
 O banner da Lilas Brechic, na página inicial, é publicidade direta independente do AdSense e direciona ao perfil informado no Instagram. A logomarca em `assets/lilas-brechic-logo.jpg` foi fornecida pelo responsável pelo projeto.
