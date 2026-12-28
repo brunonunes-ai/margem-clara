@@ -67,6 +67,10 @@
     .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
     .field { min-width: 0; }
     .field.full { grid-column: 1 / -1; }
+    .advanced-options { min-width: 0; }
+    .advanced-options > summary { padding: 11px 12px; color: var(--green); background: var(--green-soft); border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .advanced-options > .field-grid { margin-top: 14px; }
+    .monthly-estimates { margin-top: 16px; }
     label { display: block; margin-bottom: 6px; color: #4c5950; font-size: 12px; font-weight: 650; }
     .input-wrap { position: relative; }
     .prefix, .suffix { position: absolute; top: 50%; color: #8b948d; font-size: 13px; transform: translateY(-50%); pointer-events: none; }
@@ -97,7 +101,6 @@
     .tax-summary-card strong { display: block; margin-top: 4px; color: #36433a; font-size: 18px; letter-spacing: -.4px; }
     .tax-summary-card.future strong { color: #806334; font-size: 14px; letter-spacing: 0; }
     .tax-summary-card small { display: block; margin-top: 3px; color: #8a938c; font-size: 10px; }
-    .comparison-year { width: auto; height: 30px; margin-top: 7px; padding: 3px 8px; font-size: 11px; }
     .engine-status { margin: -5px 0 16px; padding: 10px 12px; color: #725d38; background: #fbf7ed; border: 1px solid #f0e8d7; border-radius: 10px; font-size: 11px; }
     .engine-status strong { color: #584725; }
     .margin-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; padding: 12px; background: #f7faf6; border: 1px solid #e5eee5; border-radius: 13px; }
@@ -247,7 +250,17 @@
             <label for="extra-cost">Outros custos por venda</label>
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="extra-cost" type="number" min="0" step="0.01" value="3"></div>
           </div>
-
+          <div class="field">
+            <label for="consumer-price">Preço consumidor</label>
+            <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="consumer-price" type="number" min="0" step="0.01" value="50"></div>
+          </div>
+          <div class="field">
+            <label for="machine-fee">Taxa da maquininha</label>
+            <div class="input-wrap"><input class="with-suffix percent" id="machine-fee" type="number" min="0" max="100" step="0.1" value="2.5"><span class="suffix">%</span></div>
+          </div>
+          <details id="advanced-fields" class="field full advanced-options">
+            <summary>Dados fiscais e outras opções</summary>
+            <div class="field-grid">
           <div class="subsection">Sua empresa</div>
           <div class="field full">
             <label for="cnpj">CNPJ da empresa</label>
@@ -294,6 +307,15 @@
           <div class="field">
             <label for="operation-date">Data da operação</label>
             <input id="operation-date" type="date">
+          </div>
+          <div class="field">
+            <label for="comparison-year">Comparar com o ano</label>
+            <select id="comparison-year">
+              <option value="2027" selected>2027</option>
+              <option value="2029">2029</option>
+              <option value="2032">2032</option>
+              <option value="2033">2033</option>
+            </select>
           </div>
           <div class="field">
             <label for="operation-nature">Natureza da operação</label>
@@ -355,19 +377,11 @@
 
           <div class="subsection">Taxas de venda</div>
           <div class="field">
-            <label for="machine-fee">Taxa da maquininha</label>
-            <div class="input-wrap"><input class="with-suffix percent" id="machine-fee" type="number" min="0" max="100" step="0.1" value="2.5"><span class="suffix">%</span></div>
-          </div>
-          <div class="field">
             <label for="ecommerce-fee">Taxa do e-commerce</label>
             <div class="input-wrap"><input class="with-suffix percent" id="ecommerce-fee" type="number" min="0" max="100" step="0.1" value="12"><span class="suffix">%</span></div>
           </div>
 
           <div class="subsection">Preço por canal</div>
-          <div class="field">
-            <label for="consumer-price">Preço consumidor</label>
-            <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="consumer-price" type="number" min="0" step="0.01" value="50"></div>
-          </div>
           <div class="field">
             <label for="reseller-price">Preço de revenda</label>
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="reseller-price" type="number" min="0" step="0.01" value="38"></div>
@@ -390,6 +404,8 @@
             <p class="hint">Restaurar substitui as premissas atuais; se houver alterações desde o último salvamento ou restauração, será solicitada confirmação.</p>
             <p class="hint">A versão registra qual base fiscal estava carregada, mas ao restaurar usa as regras atuais; não recupera regras antigas nem garante o mesmo resultado.</p>
           </div>
+            </div>
+          </details>
         </div>
       </section>
 
@@ -408,13 +424,6 @@
             <span>Tributos estimados em <span id="future-tax-year">2027</span></span>
             <strong id="future-rate-summary">Aguardando regras</strong>
             <small id="future-source-summary">Regras oficiais não carregadas</small>
-            <label for="comparison-year" class="hint">Comparar com o ano</label>
-            <select id="comparison-year" class="comparison-year">
-              <option value="2027" selected>2027</option>
-              <option value="2029">2029</option>
-              <option value="2032">2032</option>
-              <option value="2033">2033</option>
-            </select>
           </div>
         </div>
         <div class="engine-status" id="engine-status" role="status" aria-live="polite"><strong>Motor próprio:</strong> verificando dados fiscais.</div>
@@ -470,6 +479,8 @@
           <div class="break-row"><span id="break-margin-future-label">Margem após tributos em 2027</span><strong id="break-net-margin-2027">—</strong></div>
         </div>
         <div class="callout"><span class="bulb" aria-hidden="true">i</span><span id="insight">O lucro líquido e a diferença tributária de 2027 aparecem quando houver regras aprovadas para os dois períodos.</span></div>
+        <details id="monthly-estimates" class="advanced-options monthly-estimates">
+          <summary>Estimativas mensais de impostos (MEI e Simples)</summary>
         <div class="breakdown" aria-labelledby="simples-title">
           <h3 id="simples-title">Estimativa mensal do Simples Nacional — comércio, 2026</h3>
           <p class="hint">DAS unificado demonstrativo para a primeira faixa do Anexo I, separado da venda. Inclui também IRPJ, CSLL e contribuição previdenciária; não é apenas imposto sobre consumo. Não apura valor devido nem substitui o PGDAS-D ou orientação profissional. A revisão por IA não garante correção fiscal.</p>
@@ -525,8 +536,9 @@
           <p class="hint" id="mei-result" role="status" aria-live="polite" style="white-space: pre-line">Informe as premissas para estimar.</p>
           <p class="hint"><a href="https://www8.receita.fazenda.gov.br/SimplesNacional/Noticias/NoticiaCompleta.aspx?id=c3b2044c-ff97-432a-b33c-ecf2a3df6dc3" target="_blank" rel="noopener noreferrer">Fonte: Receita Federal — valores do DAS-MEI para 2026</a>.</p>
         </div>
+        </details>
         <div class="consult-notice"><span aria-hidden="true">!</span><span><strong>Consulta orientativa.</strong> Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado.</span></div>
-        <div class="impact-panel">
+        <div class="impact-panel" id="impact-panel" hidden>
           <div class="impact-heading">
             <h3>Como a reforma pode afetar seu caixa?</h3>
             <span class="demo-badge">Backend local</span>
@@ -578,6 +590,11 @@
       const initialInputValues = Object.fromEntries(inputs.map((input) => [input.id, input.value]));
       let kind = "product";
       let selectedScenario = "consumer";
+      let displayedBuyer = "b2c";
+      const advancedState = {
+        b2c: { fields: false, estimates: false },
+        b2b: { fields: true, estimates: true }
+      };
       let backendConnected = false;
       let staticRules = [];
       let staticRulesWarning = "";
@@ -603,7 +620,17 @@
 
       function setBuyer(next) {
         const buyer = next === "b2b" ? "b2b" : "b2c";
+        if (buyer !== displayedBuyer) {
+          advancedState[displayedBuyer] = {
+            fields: $("advanced-fields").open,
+            estimates: $("monthly-estimates").open
+          };
+          $("advanced-fields").open = advancedState[buyer].fields;
+          $("monthly-estimates").open = advancedState[buyer].estimates;
+          displayedBuyer = buyer;
+        }
         $("buyer-type").value = buyer;
+        updateAdvancedVisibility();
         for (const type of ["b2c", "b2b"]) {
           const active = type === buyer;
           const tab = $(`buyer-${type}-tab`);
@@ -612,6 +639,10 @@
           tab.tabIndex = active ? 0 : -1;
           $(`buyer-${type}-panel`).hidden = !active;
         }
+      }
+
+      function updateAdvancedVisibility() {
+        $("impact-panel").hidden = displayedBuyer === "b2c" && !$("advanced-fields").open;
       }
 
       function render() {
@@ -1097,6 +1128,7 @@
       }
 
       inputs.forEach((input) => input.addEventListener(input.id === "comparison-year" ? "change" : "input", render));
+      $("advanced-fields").addEventListener("toggle", updateAdvancedVisibility);
       for (const type of ["b2c", "b2b"]) {
         const tab = $(`buyer-${type}-tab`);
         tab.addEventListener("click", () => { setBuyer(type); render(); });

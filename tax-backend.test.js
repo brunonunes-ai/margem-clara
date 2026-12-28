@@ -122,6 +122,19 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.match(page, /id="margin-summary-cost"/);
     assert.match(page, /id="margin-summary-profit"/);
     assert.match(page, /id="margin-summary-margin"/);
+    const advancedStart = page.indexOf('<details id="advanced-fields"');
+    assert.ok(advancedStart > 0);
+    const advancedEnd = page.indexOf("</details>", advancedStart);
+    assert.ok(advancedEnd > advancedStart);
+    for (const id of ["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee"]) {
+      const location = page.indexOf(`id="${id}"`);
+      assert.ok(location > 0 && location < advancedStart, `${id} must be in the basic form`);
+    }
+    for (const id of ["tax-regime", "comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"]) {
+      const location = page.indexOf(`id="${id}"`);
+      assert.ok(location > advancedStart && location < advancedEnd, `${id} must be in the advanced section`);
+    }
+    assert.match(page, /<details id="monthly-estimates"/);
     assert.match(page, /Informação tributária/);
     assert.doesNotMatch(page, /Calculadora Reforma Tributária/);
     assert.match(page, /Os resultados apresentados são estimativas orientativas e não substituem a apuração fiscal realizada por profissional habilitado\./);
