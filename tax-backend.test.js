@@ -110,6 +110,113 @@ test("PDF text extraction supports an injectable parser", async () => {
   assert.equal(text, "Artigo 1 — Vigência em 2027.");
 });
 
+function assertPageFieldPositions(page) {
+  const basicIds = ["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee"];
+  const companyIds = ["cnpj", "tax-regime", "revenue-12m"];
+  const advancedIds = ["comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"];
+  const requiredIndex = (marker, from = 0) => {
+    const index = page.indexOf(marker, from);
+    assert.ok(index >= 0, `Missing required element: ${marker}`);
+    return index;
+  };
+  const formStart = requiredIndex('<section class="card form-card"');
+  const formEnd = requiredIndex("</section>", formStart) + "</section>".length;
+  const banner = requiredIndex('class="lilas-banner"');
+  const layout = requiredIndex('class="layout"');
+  assert.ok(banner < layout);
+
+  const stack = [];
+  const elements = new Map();
+  const voidTags = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+  const tags = /<!--[\s\S]*?-->|<\/?[a-z][\w:-]*(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+  for (const match of page.slice(formStart, formEnd).matchAll(tags)) {
+    const token = match[0];
+    if (token.startsWith("<!--")) continue;
+    const tag = token.match(/^<\/?([a-z][\w:-]*)/i)[1].toLowerCase();
+    if (token.startsWith("</")) {
+      const current = stack.pop();
+      assert.equal(current?.tag, tag, `Unexpected closing tag: ${token}`);
+      continue;
+    }
+    const element = { tag, ancestors: [...stack], position: match.index };
+    const id = token.match(/\sid\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (id) {
+      assert.ok(!elements.has(id), `Duplicate element: ${id}`);
+      elements.set(id, element);
+    }
+    if (!voidTags.has(tag)) stack.push(element);
+  }
+  assert.equal(stack.length, 0, "Unclosed elements in the form");
+
+  const requiredElement = (id) => {
+    const element = elements.get(id);
+    assert.ok(element, `Missing required element: ${id}`);
+    return element;
+  };
+  const company = requiredElement("company-options");
+  const advanced = requiredElement("advanced-fields");
+  assert.equal(company.tag, "details");
+  assert.equal(advanced.tag, "details");
+  assert.ok(advanced.ancestors.includes(company), "Advanced section must be inside company options");
+
+  const assertOrdered = (ids, expectedAncestors, excludedAncestor) => {
+    let previous = -1;
+    for (const id of ids) {
+      const element = requiredElement(id);
+      assert.ok(element.position > previous, `${id} is out of order`);
+      assert.ok(expectedAncestors.every((ancestor) => element.ancestors.includes(ancestor)), `${id} is outside its section`);
+      assert.ok(!excludedAncestor || !element.ancestors.includes(excludedAncestor), `${id} is in the wrong section`);
+      previous = element.position;
+    }
+  };
+  assertOrdered(basicIds, [], company);
+  assertOrdered(companyIds, [company], advanced);
+  assertOrdered(advancedIds, [company, advanced]);
+  assert.ok(basicIds.every((id) => requiredElement(id).position < company.position));
+  assert.ok(companyIds.every((id) => requiredElement(id).position < advanced.position));
+}
+
+test("page position checks reject missing required elements", async () => {
+  const page = await fs.readFile(path.join(__dirname, "index.html"), "utf8");
+  assertPageFieldPositions(page);
+  const markers = [
+    ...["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee", "cnpj", "tax-regime",
+      "revenue-12m", "comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"].map((id) => `id="${id}"`),
+    '<details id="company-options"', '<details id="advanced-fields"', "</details>",
+    'class="lilas-banner"', 'class="layout"'
+  ];
+  for (const marker of markers) {
+    assert.ok(page.includes(marker), `${marker} must exist before removal`);
+    assert.throws(() => assertPageFieldPositions(page.replaceAll(marker, "")), undefined, `missing ${marker}`);
+  }
+});
+
+const advancedBoundary = "</div>\n          </details>\n            </div>\n          </details>";
+const structuralMutations = [
+  ["missing advanced opening", (page) => page.replace('<details id="advanced-fields" class="field full advanced-options" open>', "")],
+  ["missing only the advanced closing", (page) => page.replace(advancedBoundary, "</div>\n            </div>\n          </details>")],
+  ["another section closing cannot substitute", (page) => page.replace(advancedBoundary, "</div>\n            </div>\n          </details>\n          </details>")],
+  ["missing required field", (page) => page.replace('id="comparison-year"', "")],
+  ["field outside its section", (page) => {
+    const field = page.match(/<select id="comparison-year">[\s\S]*?<\/select>/)?.[0];
+    assert.ok(field, "comparison-year select must exist");
+    return page.replace(field, "").replace('<details id="advanced-fields"', `${field}<details id="advanced-fields"`);
+  }],
+  ["required fields out of order", (page) => page
+    .replace('id="ecommerce-fee"', 'id="temporary-swap"')
+    .replace('id="reseller-price"', 'id="ecommerce-fee"')
+    .replace('id="temporary-swap"', 'id="reseller-price"')]
+];
+
+for (const [description, mutate] of structuralMutations) {
+  test(`page structure rejects ${description}`, async () => {
+    const page = await fs.readFile(path.join(__dirname, "index.html"), "utf8");
+    const mutated = mutate(page);
+    assert.notEqual(mutated, page, "the mutation must change the page");
+    assert.throws(() => assertPageFieldPositions(mutated));
+  });
+}
+
 test("serves the Pages entry point and the CNPJ lookup script with the required CSP", async () => {
   await withBackend({}, async ({ baseUrl }) => {
     const pageResponse = await fetch(baseUrl);
@@ -122,18 +229,9 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.match(page, /id="margin-summary-cost"/);
     assert.match(page, /id="margin-summary-profit"/);
     assert.match(page, /id="margin-summary-margin"/);
-    const advancedStart = page.indexOf('<details id="advanced-fields"');
-    assert.ok(advancedStart > 0);
-    const advancedEnd = page.indexOf("</details>", advancedStart);
-    assert.ok(advancedEnd > advancedStart);
-    for (const id of ["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee", "cnpj", "tax-regime", "revenue-12m"]) {
-      const location = page.indexOf(`id="${id}"`);
-      assert.ok(location > 0 && location < advancedStart, `${id} must be in the basic form`);
-    }
-    for (const id of ["comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"]) {
-      const location = page.indexOf(`id="${id}"`);
-      assert.ok(location > advancedStart && location < advancedEnd, `${id} must be in the advanced section`);
-    }
+    assertPageFieldPositions(page);
+    assert.match(page, /<details id="company-options" class="field full advanced-options">/);
+    assert.match(page, /<summary id="company-options-summary">Informações da empresa e tributação \(opcional\)<\/summary>/);
     assert.match(page, /<details id="monthly-estimates"/);
     assert.match(page, /Informação tributária/);
     assert.doesNotMatch(page, /Calculadora Reforma Tributária/);
@@ -147,7 +245,6 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.match(page, /Moda Sustentável\./);
     assert.match(page, /Garimpos únicos, perfeitos e acessíveis\./);
     assert.match(page, /href="https:\/\/www\.instagram\.com\/lilasbrechic\/" target="_blank" rel="noopener noreferrer sponsored"/);
-    assert.ok(page.indexOf('class="lilas-banner"') < page.indexOf('class="layout"'));
     assert.doesNotMatch(page, /https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/);
     assert.match(page, /<a href="\/privacidade\.html">Política de Privacidade<\/a>/);
     assert.match(page, /<script src="consent\.js"><\/script>/);
