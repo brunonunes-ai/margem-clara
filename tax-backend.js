@@ -188,9 +188,9 @@ function validateRuleCases(rule, testCases) {
       date: testCase.date
     });
     const expectedComponents = testCase.expectedComponents;
-    const actualByTax = new Map((result.status === "calculated" ? result.components : [])
+    const actualByTax = new Map((["complete", "partial"].includes(result.status) ? result.components : [])
       .map((component) => [component.tax, component]));
-    const matchesExpected = result.status === "calculated" &&
+    const matchesExpected = ["complete", "partial"].includes(result.status) &&
       expectedComponents.length === actualByTax.size &&
       expectedComponents.every((expected) => {
         const actual = actualByTax.get(expected.tax);
@@ -202,7 +202,7 @@ function validateRuleCases(rule, testCases) {
     if (!matchesExpected) {
       return {
         passed: false,
-        error: `Caso de teste ${index + 1} não passou; esperado ${expectedComponents.map((component) => `${component.tax}=${component.amount}`).join(", ")}, resultado ${result.status === "calculated" ? result.components.map((component) => `${component.tax}=${component.amount}`).join(", ") : result.status}.`
+        error: `Caso de teste ${index + 1} não passou; esperado ${expectedComponents.map((component) => `${component.tax}=${component.amount}`).join(", ")}, resultado ${["complete", "partial"].includes(result.status) ? result.components.map((component) => `${component.tax}=${component.amount}`).join(", ") : result.status}.`
       };
     }
   }
@@ -279,7 +279,7 @@ function createTaxBackend(options = {}) {
         "Proponha regras em JSON para revisão humana; não as publique.",
         "Para fonte de comparação Sebrae, não proponha regras fiscais.",
         "Responda exclusivamente como JSON com summary (string), changes (array) e proposals (array).",
-        "Cada proposta deve incluir id, version, tax específico, scope por regime e operação, requiredInputs, calculation, effectiveFrom, effectiveTo e source. Não use regime ANY. Tipos suportados: operation_rate (base gross_sale ou net_sale, ratePercent e rounding {mode: half-up, scale}); effective_revenue_rate (base, brackets com upTo, nominalRatePercent e deductionAmount, rounding); period_allocation (base, allocationMethod gross_revenue_share, periodType month/quarter/year, rounding). Não invente rates, faixas, bases ou períodos; se a fonte não trouxer os dados completos, registre a lacuna em changes e não proponha a regra."
+        "Cada proposta deve incluir id, version, tax específico, scope por regime e operação, requiredInputs, calculation, effectiveFrom, effectiveTo e source. Não use regime ANY. Declare coverage somente quando a fonte e a revisão identificarem explicitamente o escopo do cenário, a lista completa requiredTaxes e os casos de validação; nunca deduza nem invente tributos aplicáveis. Não marque coverage como approved nem testsPassed: a aprovação depende de revisão humana e dos testes executados. Tipos suportados: operation_rate (base gross_sale ou net_sale, ratePercent e rounding {mode: half-up, scale}); effective_revenue_rate (base, brackets com limites contínuos e campos from/upTo, nominalRatePercent e deductionAmount, rounding); period_allocation (base, allocationMethod gross_revenue_share, periodType month/quarter/year, rounding). Não invente rates, faixas, bases ou períodos; se a fonte não trouxer os dados completos, registre a lacuna em changes e não proponha a regra."
       ].join(" "),
       text: document.text.slice(0, MAX_AI_TEXT_CHARS)
     };

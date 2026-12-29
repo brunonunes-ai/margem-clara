@@ -351,7 +351,16 @@ test("simulation forwards operation and period inputs and separates their compon
       retrievedAt: "2026-12-01"
     },
     review: { status: "approved", reviewer: "Test reviewer", reviewedAt: "2026-12-10" },
-    validation: { testsPassed: true, testCases: ["test-only"] }
+    validation: { testsPassed: true, testCases: ["test-only"] },
+    coverage: {
+      id: "test-scenario",
+      scope: testScope,
+      requiredTaxes: ["OPERATION_TAX", "PERIOD_TAX"],
+      status: "approved",
+      reviewer: "Test reviewer",
+      reviewedAt: "2026-12-10",
+      validation: { testsPassed: true, testCases: ["test-only"] }
+    }
   };
   const periodRule = {
     ...operationRule,

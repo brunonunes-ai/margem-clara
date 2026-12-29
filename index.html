@@ -433,6 +433,7 @@
           <div><span>Lucro estimado</span><strong id="margin-summary-profit">—</strong></div>
           <div><span>Margem percentual</span><strong id="margin-summary-margin">—</strong></div>
         </section>
+        <p class="hint" id="margin-validation" role="alert" hidden></p>
         <div class="comparison">
           <article class="scenario primary" id="consumer-scenario" tabindex="0" role="button" aria-pressed="true">
             <div class="scenario-head"><span>Preço consumidor</span><span class="scenario-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 5h2l2.2 10.1a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.4L21 9H7M10 20h.01M18 20h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
@@ -588,7 +589,7 @@
   <script>
     (() => {
       const $ = (id) => document.getElementById(id);
-      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "company-label", "tax-regime", "company-state", "destination-state", "origin-municipality", "destination-municipality", "operation-date", "operation-nature", "buyer-type", "item-quantity", "discount-amount", "freight-amount", "return-amount", "period-type", "period-revenue", "period-tax-amount", "cnae", "tax-code", "revenue-12m", "payroll-12m", "comparison-year"].map($);
+      const inputs = ["item-name", "direct-cost", "extra-cost", "machine-fee", "ecommerce-fee", "consumer-price", "reseller-price", "ecommerce-price", "cnpj", "company-label", "tax-regime", "company-state", "destination-state", "origin-municipality", "destination-municipality", "operation-date", "operation-nature", "buyer-type", "item-quantity", "discount-amount", "freight-amount", "return-amount", "period-type", "period-revenue", "period-tax-amount", "cnae", "tax-code", "revenue-12m", "payroll-12m", "comparison-year", "simples-competence", "simples-monthly-revenue", "simples-st-revenue", "simples-conditions", "mei-competence", "mei-active", "mei-activity", "mei-ordinary"].map($);
       const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
       const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       $("operation-date").value = localToday;
@@ -610,7 +611,7 @@
       let cnpjLookupRequestId = 0;
       let fiscalDatasetVersion = "não carregada";
       let displayedRegime = "";
-      const value = (id) => Math.max(0, Number($(id).value) || 0);
+      const value = (id) => $(id).value.trim() === "" ? NaN : Number($(id).value);
       const rawNumber = (id) => $(id).value.trim() === "" ? null : Number($(id).value);
       const fmt = (amount) => money.format(Number.isFinite(amount) ? amount : 0);
       const pct = (amount) => `${(Number.isFinite(amount) ? amount : 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
@@ -622,6 +623,46 @@
         const ecommerceFee = channel === "ecommerce" ? price * value("ecommerce-fee") / 100 : 0;
         const contribution = price - cost - extra - machineFee - ecommerceFee;
         return { price, cost, extra, machineFee, ecommerceFee, contribution, margin: price > 0 ? contribution / price * 100 : 0 };
+      }
+
+      function validateNumericInputs() {
+        const messages = [];
+        const marginIds = new Set(["direct-cost", "extra-cost", "consumer-price", "reseller-price", "ecommerce-price", "machine-fee", "ecommerce-fee"]);
+        let marginValid = true;
+        for (const input of document.querySelectorAll('input[type="number"]')) {
+          const id = input.id;
+          input.setCustomValidity("");
+          input.removeAttribute("aria-invalid");
+          if (!input.value.trim() && !input.validity.badInput && !marginIds.has(id)) continue;
+          if (!input.value.trim() || !input.validity.valid) {
+            const label = document.querySelector(`label[for="${id}"]`)?.textContent || "Este campo";
+            const message = !input.value.trim()
+              ? `${label}: informe um valor.`
+              : input.validity.rangeUnderflow
+                ? `${label}: o valor não pode ser negativo.`
+                : input.validity.rangeOverflow
+                  ? `${label}: o valor ultrapassa o limite permitido.`
+                  : `${label}: informe um número válido no intervalo permitido.`;
+            input.setCustomValidity(message);
+            input.setAttribute("aria-invalid", "true");
+            messages.push(message);
+            if (marginIds.has(id)) marginValid = false;
+          }
+        }
+        $("margin-validation").textContent = messages.join(" ");
+        $("margin-validation").hidden = messages.length === 0;
+        return marginValid;
+      }
+
+      function clearMarginResults() {
+        for (const id of [
+          "margin-summary-price", "margin-summary-cost", "margin-summary-profit", "margin-summary-margin",
+          "consumer-price-out", "consumer-profit", "consumer-margin",
+          "reseller-price-out", "reseller-profit", "reseller-margin",
+          "ecommerce-price-out", "ecommerce-profit", "ecommerce-margin",
+          "break-price", "break-cost", "break-extra", "break-machine", "break-ecommerce",
+          "break-cost-total", "margin-profit-before", "margin-percent-before"
+        ]) $(id).textContent = "—";
       }
 
       function setBuyer(next) {
@@ -669,6 +710,11 @@
         $("break-tax-future-label").textContent = `Tributos em ${futureYear}`;
         $("break-profit-future-label").textContent = `Contribuição após tributos em ${futureYear}`;
         $("break-margin-future-label").textContent = `Margem após tributos em ${futureYear}`;
+        if (!validateNumericInputs()) {
+          clearMarginResults();
+          updateEngineStatus();
+          return;
+        }
         const scenarios = {
           consumer: calculateBeforeTax(value("consumer-price"), "consumer"),
           reseller: calculateBeforeTax(value("reseller-price"), "reseller"),
@@ -786,20 +832,26 @@
         const selectedFinancials = calculateBeforeTax(value(`${selectedScenarioName()}-price`), selectedScenario);
         const futureYear = $("comparison-year").value;
         const taxText = (taxResult) => {
-          if (taxResult?.status !== "calculated") return "Cálculo indisponível";
+          if (taxResult?.status === "partial") {
+            return `Parcial; total bloqueado: ${taxResult.components.map((component) => `${component.tax}: ${fmt(component.amount)}`).join(" · ")}`;
+          }
+          if (taxResult?.status !== "complete") return "Cálculo indisponível";
           const parts = [`Na operação: ${fmt(taxResult.operationAmount)}`];
           if (taxResult.allocatedPeriodAmount > 0) parts.push(`Rateio do período: ${fmt(taxResult.allocatedPeriodAmount)}`);
           return parts.join(" · ");
         };
         const taxSummaryText = (taxResult) => {
-          if (taxResult?.status !== "calculated") return "Não calculado";
+          if (taxResult?.status === "partial") {
+            return `Parcial; total bloqueado (${taxResult.components.map((component) => component.tax).join(", ")})`;
+          }
+          if (taxResult?.status !== "complete") return "Não calculado";
           const parts = [`${fmt(taxResult.operationAmount)} na operação`];
           if (taxResult.allocatedPeriodAmount > 0) parts.push(`${fmt(taxResult.allocatedPeriodAmount)} rateio do período`);
           return parts.join(" + ");
         };
         $("break-tax").textContent = taxText(comparison.current);
         $("break-tax-2027").textContent = taxText(comparison.future);
-        if (comparison.current.status === "calculated") {
+        if (comparison.current.status === "complete") {
           const afterTaxContribution = selectedFinancials.contribution - comparison.current.amount;
           $("break-profit").textContent = fmt(afterTaxContribution);
           $("break-net-margin").textContent = pct(selectedFinancials.price > 0
@@ -809,7 +861,7 @@
           $("break-profit").textContent = "Não calculado";
           $("break-net-margin").textContent = "Não calculada";
         }
-        if (comparison.future.status === "calculated") {
+        if (comparison.future.status === "complete") {
           const afterTaxContribution2027 = selectedFinancials.contribution - comparison.future.amount;
           $("break-profit-2027").textContent = fmt(afterTaxContribution2027);
           $("break-net-margin-2027").textContent = pct(selectedFinancials.price > 0
@@ -840,19 +892,23 @@
             ["invalid", "ambiguous", "incomplete"].includes(item.status));
           $("engine-status").textContent = blockedResult
             ? `Cálculo indisponível: ${blockedResult.message}${blockedResult.missing?.length ? ` (${blockedResult.missing.join(", ")})` : ""}`
+            : [result, comparison.future].find((item) => item.status === "partial")
+              ? `Cálculo parcial: ${[result, comparison.future].filter((item) => item.status === "partial").map((item) => item.message).join(" ")}`
             : taxCalculationsEnabled
             ? "Cálculo indisponível: não há regras publicadas e vigentes para este perfil e período."
             : "Cálculo indisponível: a base não contém regras fiscais suficientes para estimar os tributos.";
-          $("current-rate-summary").textContent = result.status === "calculated" ? taxSummaryText(result) : "Cálculo indisponível";
-          $("future-rate-summary").textContent = comparison.future.status === "calculated" ? taxSummaryText(comparison.future) : "Cálculo indisponível";
-          $("impact-current").textContent = result.status === "calculated" ? fmt(result.amount) : "Não calculado";
-          $("impact-2027").textContent = comparison.future.status === "calculated" ? fmt(comparison.future.amount) : "Não calculado";
-          $("insight").textContent = "A comparação só será mostrada quando houver regras aprovadas e vigentes para os dois períodos.";
+          $("current-rate-summary").textContent = ["complete", "partial"].includes(result.status) ? taxSummaryText(result) : "Cálculo indisponível";
+          $("future-rate-summary").textContent = ["complete", "partial"].includes(comparison.future.status) ? taxSummaryText(comparison.future) : "Cálculo indisponível";
+          $("impact-current").textContent = result.status === "complete" ? fmt(result.amount) : result.status === "partial" ? "Total bloqueado" : "Não calculado";
+          $("impact-2027").textContent = comparison.future.status === "complete" ? fmt(comparison.future.amount) : comparison.future.status === "partial" ? "Total bloqueado" : "Não calculado";
+          $("insight").textContent = [result, comparison.future].some((item) => item.status === "partial")
+            ? "Há componentes individuais, mas a cobertura tributária não foi validada por completo; totais e comparação foram bloqueados."
+            : "A comparação só será mostrada quando houver regras aprovadas e vigentes para os dois períodos.";
           $("split-payment").disabled = true;
           $("cash-label").textContent = "Repasse após Split Payment · aguardando regras";
           $("cash-received").textContent = "Não calculado";
-          $("current-source-summary").textContent = result.status === "calculated" ? describeSources(result.components) : "Nenhuma regra aprovada carregada";
-          $("future-source-summary").textContent = comparison.future.status === "calculated" ? describeSources(comparison.future.components) : "Nenhuma regra aprovada carregada";
+          $("current-source-summary").textContent = ["complete", "partial"].includes(result.status) ? describeSources(result.components) : "Nenhuma regra aprovada carregada";
+          $("future-source-summary").textContent = ["complete", "partial"].includes(comparison.future.status) ? describeSources(comparison.future.components) : "Nenhuma regra aprovada carregada";
         } else if (comparison.status === "compared") {
           $("engine-status").textContent = staticRulesWarning
             ? `Cálculo demonstrativo: ${staticRulesWarning}`
@@ -1208,12 +1264,6 @@
         }[$("mei-activity").value];
         $("mei-result").textContent = `Estimativa mensal para ${result.competence}: ${fmt(result.total)}\n${components}\nPremissas informadas: MEI geral ativo; incidência de ${activity}; sem isenção, remissão, afastamento ou outra situação especial.\nVersão: ${result.version}\nFundamento: ${result.legalReference}\nNão é valor devido nem substitui a consulta ao PGMEI.`;
       }
-      for (const id of ["simples-competence", "simples-monthly-revenue", "simples-st-revenue", "simples-conditions"]) {
-        $(id).addEventListener("input", renderSimples);
-      }
-      for (const id of ["mei-competence", "mei-active", "mei-activity", "mei-ordinary"]) {
-        $(id).addEventListener("input", renderMei);
-      }
       $("cnpj").addEventListener("input", () => { handleCnpjInput(); render(); });
       $("split-payment").addEventListener("change", render);
       for (const scenario of ["consumer", "reseller", "ecommerce"]) {
@@ -1238,20 +1288,19 @@
         window.clearTimeout(cnpjLookupTimer);
         if (cnpjLookupController) cnpjLookupController.abort();
         setKind("product");
-        $("cnpj").value = "";
-        $("tax-regime").value = "";
-        clearMonthlyPremises();
-        $("company-label").value = "";
-        $("company-state").value = "";
-        $("cnae").value = "";
+        inputs.forEach((input) => {
+          input.value = initialInputValues[input.id] || "";
+          input.setCustomValidity("");
+          input.removeAttribute("aria-invalid");
+        });
         $("cnpj-lookup-status").textContent = "";
         $("company-name").textContent = "";
         $("company-name").title = "";
         $("cnae-description").textContent = "";
-        $("tax-code").value = "";
-        $("machine-fee").value = "2.5";
-        $("ecommerce-fee").value = "12";
+        advancedState.b2c = { fields: false, estimates: true };
         setBuyer("b2c");
+        $("advanced-fields").open = false;
+        $("monthly-estimates").open = true;
         $("split-payment").checked = false;
         selectedScenario = "consumer";
         render();
