@@ -122,13 +122,23 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.match(page, /id="margin-summary-cost"/);
     assert.match(page, /id="margin-summary-profit"/);
     assert.match(page, /id="margin-summary-margin"/);
+    const companyStart = page.indexOf('<details id="company-options"');
+    assert.ok(companyStart > 0);
+    assert.match(page, /<details id="company-options" class="field full advanced-options">/);
+    assert.match(page, /<summary id="company-options-summary">Informações da empresa e tributação \(opcional\)<\/summary>/);
+    for (const id of ["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee"]) {
+      assert.ok(page.indexOf(`id="${id}"`) < companyStart, `${id} must be outside the optional section`);
+    }
+    for (const id of ["cnpj", "tax-regime", "revenue-12m"]) {
+      assert.ok(page.indexOf(`id="${id}"`) > companyStart, `${id} must be in the optional section`);
+    }
     const advancedStart = page.indexOf('<details id="advanced-fields"');
     assert.ok(advancedStart > 0);
     const advancedEnd = page.indexOf("</details>", advancedStart);
     assert.ok(advancedEnd > advancedStart);
-    for (const id of ["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee", "cnpj", "tax-regime", "revenue-12m"]) {
+    for (const id of ["cnpj", "tax-regime", "revenue-12m"]) {
       const location = page.indexOf(`id="${id}"`);
-      assert.ok(location > 0 && location < advancedStart, `${id} must be in the basic form`);
+      assert.ok(location > companyStart && location < advancedStart, `${id} must precede the advanced fields`);
     }
     for (const id of ["comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"]) {
       const location = page.indexOf(`id="${id}"`);

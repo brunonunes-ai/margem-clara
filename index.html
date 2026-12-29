@@ -251,13 +251,16 @@
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="extra-cost" type="number" min="0" step="0.01" value="3"></div>
           </div>
           <div class="field">
-            <label for="consumer-price">Preço consumidor</label>
+            <label for="consumer-price">Preço de venda</label>
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="consumer-price" type="number" min="0" step="0.01" value="50"></div>
           </div>
           <div class="field">
             <label for="machine-fee">Taxa da maquininha</label>
             <div class="input-wrap"><input class="with-suffix percent" id="machine-fee" type="number" min="0" max="100" step="0.1" value="2.5"><span class="suffix">%</span></div>
           </div>
+          <details id="company-options" class="field full advanced-options">
+            <summary id="company-options-summary">Informações da empresa e tributação (opcional)</summary>
+            <div class="field-grid">
           <div class="subsection">Sua empresa</div>
           <div class="field full">
             <label for="cnpj">CNPJ da empresa</label>
@@ -276,12 +279,12 @@
               <option value="lucro-real">Lucro Real</option>
             </select>
           </div>
-          <div class="field" id="revenue-12m-field" hidden>
+          <div class="field" id="revenue-12m-field">
             <label for="revenue-12m">Faturamento bruto (últimos 12 meses)</label>
             <div class="input-wrap"><span class="prefix">R$</span><input class="with-prefix money" id="revenue-12m" type="number" min="0" step="0.01" placeholder="Informe o valor"></div>
           </div>
-          <details id="advanced-fields" class="field full advanced-options">
-            <summary>Dados fiscais e outras opções</summary>
+          <details id="advanced-fields" class="field full advanced-options" open>
+            <summary id="advanced-fields-summary" hidden>Dados fiscais e outras opções</summary>
             <div class="field-grid">
           <div class="field full">
             <label for="company-label">Nome da empresa</label>
@@ -406,6 +409,8 @@
           </div>
             </div>
           </details>
+            </div>
+          </details>
         </div>
       </section>
 
@@ -430,7 +435,7 @@
         <section class="margin-summary" aria-label="Resumo da margem antes dos tributos">
           <div><span>Preço de venda</span><strong id="margin-summary-price">R$ 50,00</strong></div>
           <div><span>Custo total</span><strong id="margin-summary-cost">R$ 24,25</strong></div>
-          <div><span>Lucro estimado</span><strong id="margin-summary-profit">—</strong></div>
+          <div><span>Lucro estimado antes dos tributos</span><strong id="margin-summary-profit">—</strong></div>
           <div><span>Margem percentual</span><strong id="margin-summary-margin">—</strong></div>
         </section>
         <p class="hint" id="margin-validation" role="alert" hidden></p>
@@ -598,7 +603,7 @@
       let selectedScenario = "consumer";
       let displayedBuyer = "b2c";
       const advancedState = {
-        b2c: { fields: false, estimates: true },
+        b2c: { company: false, fields: true, estimates: true },
         b2b: { fields: true, estimates: true }
       };
       let backendConnected = false;
@@ -669,13 +674,17 @@
         const buyer = next === "b2b" ? "b2b" : "b2c";
         if (buyer !== displayedBuyer) {
           advancedState[displayedBuyer] = {
+            company: $("company-options").open,
             fields: $("advanced-fields").open,
             estimates: $("monthly-estimates").open
           };
+          $("company-options").open = buyer === "b2b" || advancedState[buyer].company;
           $("advanced-fields").open = advancedState[buyer].fields;
           $("monthly-estimates").open = advancedState[buyer].estimates;
           displayedBuyer = buyer;
         }
+        $("company-options-summary").hidden = buyer === "b2b";
+        $("advanced-fields-summary").hidden = buyer === "b2c";
         $("buyer-type").value = buyer;
         updateAdvancedVisibility();
         for (const type of ["b2c", "b2b"]) {
@@ -689,7 +698,7 @@
       }
 
       function updateAdvancedVisibility() {
-        $("impact-panel").hidden = displayedBuyer === "b2c" && !$("advanced-fields").open;
+        $("impact-panel").hidden = displayedBuyer === "b2c" && !$("company-options").open;
       }
 
       function render() {
@@ -698,7 +707,6 @@
           if (regime === "mei" || regime === "simples-nacional") $("monthly-estimates").open = true;
           displayedRegime = regime;
         }
-        $("revenue-12m-field").hidden = displayedBuyer === "b2c" && regime !== "simples-nacional";
         $("mei-panel").hidden = displayedBuyer === "b2c" && regime !== "mei";
         $("simples-panel").hidden = displayedBuyer === "b2c" && regime !== "simples-nacional";
         $("monthly-regime-hint").hidden = displayedBuyer !== "b2c" || regime === "mei" || regime === "simples-nacional";
@@ -1208,6 +1216,7 @@
 
       inputs.forEach((input) => input.addEventListener(input.id === "comparison-year" ? "change" : "input", render));
       $("advanced-fields").addEventListener("toggle", updateAdvancedVisibility);
+      $("company-options").addEventListener("toggle", updateAdvancedVisibility);
       for (const type of ["b2c", "b2b"]) {
         const tab = $(`buyer-${type}-tab`);
         tab.addEventListener("click", () => { setBuyer(type); render(); });
@@ -1297,9 +1306,10 @@
         $("company-name").textContent = "";
         $("company-name").title = "";
         $("cnae-description").textContent = "";
-        advancedState.b2c = { fields: false, estimates: true };
+        advancedState.b2c = { company: false, fields: true, estimates: true };
         setBuyer("b2c");
-        $("advanced-fields").open = false;
+        $("company-options").open = false;
+        $("advanced-fields").open = true;
         $("monthly-estimates").open = true;
         $("split-payment").checked = false;
         selectedScenario = "consumer";
