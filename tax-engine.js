@@ -97,14 +97,18 @@ function fractionToNumber(value) {
   return Number(value.numerator) / Number(value.denominator);
 }
 
-function roundFraction(value, scale) {
+function roundFractionValue(value, scale) {
   const scaledNumerator = value.numerator * 10n ** BigInt(scale);
   const negative = scaledNumerator < 0n;
   const absolute = negative ? -scaledNumerator : scaledNumerator;
   let rounded = absolute / value.denominator;
   if ((absolute % value.denominator) * 2n >= value.denominator) rounded += 1n;
   const signed = negative ? -rounded : rounded;
-  return Number(signed) / 10 ** scale;
+  return { numerator: signed, denominator: 10n ** BigInt(scale) };
+}
+
+function roundFraction(value, scale) {
+  return fractionToNumber(roundFractionValue(value, scale));
 }
 
 function roundAmount(value, scale) {
@@ -348,7 +352,7 @@ function calculateComponent(rule, profile, operation, period) {
   }
   const scale = calculation.rounding.scale;
   let ratePercent = null;
-  let amount;
+  let amountFraction;
   let componentType = "operation_tax";
   let formula;
 
@@ -359,7 +363,7 @@ function calculateComponent(rule, profile, operation, period) {
       multiplyFractions(baseFraction, rateFraction),
       { numerator: 100n, denominator: 1n }
     );
-    amount = roundFraction(percentageAmount, scale);
+    amountFraction = roundFractionValue(percentageAmount, scale);
     formula = `${calculation.base} × ${ratePercent}%`;
   } else if (calculation.type === "effective_revenue_rate") {
     const revenue12m = decimalFraction(profile.revenue12m);
@@ -393,7 +397,7 @@ function calculateComponent(rule, profile, operation, period) {
       };
     }
     ratePercent = fractionToNumber(effectiveRate);
-    amount = roundFraction(
+    amountFraction = roundFractionValue(
       divideFractions(multiplyFractions(baseFraction, effectiveRate), { numerator: 100n, denominator: 1n }),
       scale
     );
@@ -410,12 +414,13 @@ function calculateComponent(rule, profile, operation, period) {
     const periodTax = decimalFraction(period.taxAmount);
     const periodRevenue = decimalFraction(period.grossRevenue);
     componentType = "period_allocation";
-    amount = roundFraction(
+    amountFraction = roundFractionValue(
       divideFractions(multiplyFractions(periodTax, baseFraction), periodRevenue),
       scale
     );
     formula = `tributo do período × ${calculation.base} ÷ receita bruta do período`;
   }
+  const amount = fractionToNumber(amountFraction);
   if (!Number.isFinite(amount) || amount < 0) {
     return {
       status: "unavailable",
@@ -425,6 +430,7 @@ function calculateComponent(rule, profile, operation, period) {
 
   return {
     status: "calculated",
+    amountFraction,
     component: {
       status: "calculated",
       tax: rule.tax,
@@ -571,11 +577,13 @@ function calculateSale(input = {}) {
   }
 
   const components = [];
+  const componentAmounts = [];
   const appliedRules = [];
   for (const rule of byTax.values()) {
     const result = calculateComponent(rule, saleProfile, saleOperation, salePeriod);
     if (result.status !== "calculated") return result;
     components.push(result.component);
+    componentAmounts.push({ type: result.component.componentType, amount: result.amountFraction });
     appliedRules.push(rule);
   }
   const declarations = appliedRules.map((rule) => rule.coverage);
@@ -617,13 +625,14 @@ function calculateSale(input = {}) {
         : "Há componentes individuais calculados, mas o conjunto de tributos aplicáveis não está validado."
     };
   }
-  const operationAmount = roundAmount(components
-    .filter((component) => component.componentType === "operation_tax")
-    .reduce((total, component) => total + component.amount, 0), 2);
-  const allocatedPeriodAmount = roundAmount(components
-    .filter((component) => component.componentType === "period_allocation")
-    .reduce((total, component) => total + component.amount, 0), 2);
-  const amount = roundAmount(operationAmount + allocatedPeriodAmount, 2);
+  const subtotal = (type) => roundFractionValue(componentAmounts
+    .filter((component) => component.type === type)
+    .reduce((total, component) => addFractions(total, component.amount), { numerator: 0n, denominator: 1n }), 2);
+  const operationFraction = subtotal("operation_tax");
+  const allocatedPeriodFraction = subtotal("period_allocation");
+  const operationAmount = fractionToNumber(operationFraction);
+  const allocatedPeriodAmount = fractionToNumber(allocatedPeriodFraction);
+  const amount = roundFraction(addFractions(operationFraction, allocatedPeriodFraction), 2);
   if (![operationAmount, allocatedPeriodAmount, amount].every(Number.isFinite)) {
     return {
       status: "unavailable",

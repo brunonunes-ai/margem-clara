@@ -461,6 +461,86 @@ test("rounds positive and negative exact ties half-up at scales zero through fou
   assert.equal(roundAmount(-1.23454, 4), -1.2345);
 });
 
+function decimalTotalRules(rates, scales = [3, 3], includeCoverage = true) {
+  const taxes = ["TAX_A", "TAX_B"];
+  const coverage = includeCoverage ? { ...approvedRule().coverage, requiredTaxes: taxes } : undefined;
+  return taxes.map((tax, index) => approvedRule({
+    id: `decimal-${index}`,
+    tax,
+    coverage,
+    calculation: {
+      type: "operation_rate",
+      base: "gross_sale",
+      ratePercent: rates[index],
+      rounding: { mode: "half-up", scale: scales[index] }
+    }
+  }));
+}
+
+for (const [rates, expected] of [
+  [[1.005, 1.01], 2.02],
+  [[0.105, 0.105], 0.21],
+  [[0.004, 0.004], 0.01],
+  [[1.005, 1.005], 2.01]
+]) {
+  test(`sums components ${rates.join(" + ")} before rounding the subtotal`, () => {
+    const result = calculateSale({ grossSale: 100, operation, profile, rules: decimalTotalRules(rates), date: today });
+    assert.equal(result.status, "complete");
+    assert.deepEqual(result.components.map((component) => component.amount), rates);
+    assert.equal(result.operationAmount, expected);
+    assert.equal(result.amount, expected);
+  });
+}
+
+test("sums large components with different decimal scales exactly", () => {
+  const result = calculateSale({
+    grossSale: 1000000000,
+    operation: { ...operation, grossSale: 1000000000 },
+    profile,
+    rules: decimalTotalRules([12.3456, 0.0000000005], [2, 4]),
+    date: today
+  });
+  assert.equal(result.status, "complete");
+  assert.deepEqual(result.components.map((component) => component.amount), [123456000, 0.005]);
+  assert.equal(result.amount, 123456000.01);
+});
+
+test("keeps decimal component totals blocked without approved coverage", () => {
+  const result = calculateSale({
+    grossSale: 100, operation, profile, rules: decimalTotalRules([1.005, 1.01], [3, 3], false), date: today
+  });
+  assert.equal(result.status, "partial");
+  assert.deepEqual(result.components.map((component) => component.amount), [1.005, 1.01]);
+  assert.equal(result.amount, undefined);
+  assert.equal(result.operationAmount, undefined);
+});
+
+test("sums period allocations exactly and preserves separate subtotal rounding", () => {
+  const coverage = { ...approvedRule().coverage, requiredTaxes: ["SALE", "PERIOD_A", "PERIOD_B"] };
+  const sale = approvedRule({ tax: "SALE", coverage, calculation: {
+    type: "operation_rate", base: "gross_sale", ratePercent: 0.005, rounding: { mode: "half-up", scale: 3 }
+  } });
+  const periodRules = ["gross_sale", "net_sale"].map((base, index) => approvedRule({
+    id: `period-${index}`, tax: `PERIOD_${index ? "B" : "A"}`, coverage,
+    calculation: {
+      type: "period_allocation", base, allocationMethod: "gross_revenue_share",
+      periodType: "month", rounding: { mode: "half-up", scale: 3 }
+    },
+    requiredInputs: ["operation.grossSale", "operation.nature", "operation.buyerType",
+      "operation.discounts", "operation.freight", "operation.returns",
+      "period.type", "period.grossRevenue", "period.taxAmount"]
+  }));
+  const result = calculateSale({
+    grossSale: 100, operation: { ...operation, discounts: 0.5 }, profile, rules: [sale, ...periodRules], date: today,
+    period: { type: "month", grossRevenue: 100, taxAmount: 1.01 }
+  });
+  assert.equal(result.status, "complete");
+  assert.deepEqual(result.components.map((component) => component.amount), [0.005, 1.01, 1.005]);
+  assert.equal(result.operationAmount, 0.01);
+  assert.equal(result.allocatedPeriodAmount, 2.02);
+  assert.equal(result.amount, 2.03);
+});
+
 test("blocks malformed numeric inputs instead of coercing or defaulting them", () => {
   for (const input of [
     undefined,
