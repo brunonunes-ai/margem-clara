@@ -110,6 +110,51 @@ test("PDF text extraction supports an injectable parser", async () => {
   assert.equal(text, "Artigo 1 — Vigência em 2027.");
 });
 
+function assertPageFieldPositions(page) {
+  const basicIds = ["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee"];
+  const companyIds = ["cnpj", "tax-regime", "revenue-12m"];
+  const advancedIds = ["comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"];
+  const requiredIndex = (marker, from = 0) => {
+    const index = page.indexOf(marker, from);
+    assert.ok(index >= 0, `Missing required element: ${marker}`);
+    return index;
+  };
+  const companyStart = requiredIndex('<details id="company-options"');
+  const advancedStart = requiredIndex('<details id="advanced-fields"');
+  const advancedEnd = requiredIndex("</details>", advancedStart);
+  const banner = requiredIndex('class="lilas-banner"');
+  const layout = requiredIndex('class="layout"');
+  const positions = Object.fromEntries([...basicIds, ...companyIds, ...advancedIds]
+    .map((id) => [id, requiredIndex(`id="${id}"`)]));
+
+  assert.ok(companyStart < advancedStart && advancedStart < advancedEnd);
+  for (const id of basicIds) {
+    assert.ok(positions[id] < companyStart, `${id} must be outside the optional section`);
+  }
+  for (const id of companyIds) {
+    assert.ok(positions[id] > companyStart && positions[id] < advancedStart, `${id} must precede the advanced fields`);
+  }
+  for (const id of advancedIds) {
+    assert.ok(positions[id] > advancedStart && positions[id] < advancedEnd, `${id} must be in the advanced section`);
+  }
+  assert.ok(banner < layout);
+}
+
+test("page position checks reject missing required elements", async () => {
+  const page = await fs.readFile(path.join(__dirname, "index.html"), "utf8");
+  assertPageFieldPositions(page);
+  const markers = [
+    ...["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee", "cnpj", "tax-regime",
+      "revenue-12m", "comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"].map((id) => `id="${id}"`),
+    '<details id="company-options"', '<details id="advanced-fields"', "</details>",
+    'class="lilas-banner"', 'class="layout"'
+  ];
+  for (const marker of markers) {
+    assert.ok(page.includes(marker), `${marker} must exist before removal`);
+    assert.throws(() => assertPageFieldPositions(page.replaceAll(marker, "")), undefined, `missing ${marker}`);
+  }
+});
+
 test("serves the Pages entry point and the CNPJ lookup script with the required CSP", async () => {
   await withBackend({}, async ({ baseUrl }) => {
     const pageResponse = await fetch(baseUrl);
@@ -122,28 +167,9 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.match(page, /id="margin-summary-cost"/);
     assert.match(page, /id="margin-summary-profit"/);
     assert.match(page, /id="margin-summary-margin"/);
-    const companyStart = page.indexOf('<details id="company-options"');
-    assert.ok(companyStart > 0);
+    assertPageFieldPositions(page);
     assert.match(page, /<details id="company-options" class="field full advanced-options">/);
     assert.match(page, /<summary id="company-options-summary">Informações da empresa e tributação \(opcional\)<\/summary>/);
-    for (const id of ["item-name", "direct-cost", "extra-cost", "consumer-price", "machine-fee"]) {
-      assert.ok(page.indexOf(`id="${id}"`) < companyStart, `${id} must be outside the optional section`);
-    }
-    for (const id of ["cnpj", "tax-regime", "revenue-12m"]) {
-      assert.ok(page.indexOf(`id="${id}"`) > companyStart, `${id} must be in the optional section`);
-    }
-    const advancedStart = page.indexOf('<details id="advanced-fields"');
-    assert.ok(advancedStart > 0);
-    const advancedEnd = page.indexOf("</details>", advancedStart);
-    assert.ok(advancedEnd > advancedStart);
-    for (const id of ["cnpj", "tax-regime", "revenue-12m"]) {
-      const location = page.indexOf(`id="${id}"`);
-      assert.ok(location > companyStart && location < advancedStart, `${id} must precede the advanced fields`);
-    }
-    for (const id of ["comparison-year", "ecommerce-fee", "reseller-price", "saved-versions"]) {
-      const location = page.indexOf(`id="${id}"`);
-      assert.ok(location > advancedStart && location < advancedEnd, `${id} must be in the advanced section`);
-    }
     assert.match(page, /<details id="monthly-estimates"/);
     assert.match(page, /Informação tributária/);
     assert.doesNotMatch(page, /Calculadora Reforma Tributária/);
@@ -157,7 +183,6 @@ test("serves the Pages entry point and the CNPJ lookup script with the required 
     assert.match(page, /Moda Sustentável\./);
     assert.match(page, /Garimpos únicos, perfeitos e acessíveis\./);
     assert.match(page, /href="https:\/\/www\.instagram\.com\/lilasbrechic\/" target="_blank" rel="noopener noreferrer sponsored"/);
-    assert.ok(page.indexOf('class="lilas-banner"') < page.indexOf('class="layout"'));
     assert.doesNotMatch(page, /https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/);
     assert.match(page, /<a href="\/privacidade\.html">Política de Privacidade<\/a>/);
     assert.match(page, /<script src="consent\.js"><\/script>/);
