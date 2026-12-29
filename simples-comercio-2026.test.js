@@ -54,3 +54,11 @@ test("blocks unsupported periods, situations and invalid or missing segment reve
     assert.equal(estimate({ ...valid, ...change }).status, "unavailable", JSON.stringify(change));
   }
 });
+
+test("returns unavailable for missing, null, empty, and invalid input objects", () => {
+  for (const input of [undefined, null, {}, [], "invalid"]) {
+    assert.doesNotThrow(() => estimate(input));
+    assert.equal(estimate(input).status, "unavailable");
+    assert.match(estimate(input).message, /premissas válidas|competência|regime/);
+  }
+});

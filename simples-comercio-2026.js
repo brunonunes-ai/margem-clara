@@ -17,6 +17,9 @@
   }
 
   function estimate(input) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      return { status: "unavailable", message: "Informe as premissas válidas para estimar o DAS." };
+    }
     if (typeof input.competence !== "string" || !/^2026-(0[1-9]|1[0-2])$/.test(input.competence)) {
       return { status: "unavailable", message: "Selecione uma competência de 2026." };
     }

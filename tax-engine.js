@@ -31,6 +31,17 @@ const SUPPORTED_INPUTS = new Set([
 ]);
 
 const SALE_BASES = new Set(["gross_sale", "net_sale"]);
+const NUMERIC_INPUTS = new Set([
+  "profile.revenue12m",
+  "profile.payroll12m",
+  "operation.grossSale",
+  "operation.discounts",
+  "operation.freight",
+  "operation.returns",
+  "operation.quantity",
+  "period.grossRevenue",
+  "period.taxAmount"
+]);
 
 function isNonEmptyString(value) {
   return typeof value === "string" && value.trim().length > 0;
@@ -42,9 +53,64 @@ function isISODate(value) {
   return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }
 
+function decimalFraction(value) {
+  if (!Number.isFinite(value)) return null;
+  const [mantissa, exponentText = "0"] = value.toString().split("e");
+  const exponent = Number(exponentText);
+  const negative = mantissa.startsWith("-");
+  const unsigned = negative ? mantissa.slice(1) : mantissa;
+  const [whole, fraction = ""] = unsigned.split(".");
+  let numerator = BigInt(`${whole}${fraction}`);
+  const scale = fraction.length - exponent;
+  let denominator = 1n;
+  if (scale > 0) denominator = 10n ** BigInt(scale);
+  else if (scale < 0) numerator *= 10n ** BigInt(-scale);
+  if (negative) numerator = -numerator;
+  return { numerator, denominator };
+}
+
+function multiplyFractions(left, right) {
+  return { numerator: left.numerator * right.numerator, denominator: left.denominator * right.denominator };
+}
+
+function divideFractions(left, right) {
+  if (right.numerator === 0n) return null;
+  const sign = right.numerator < 0n ? -1n : 1n;
+  return {
+    numerator: left.numerator * right.denominator * sign,
+    denominator: left.denominator * (right.numerator * sign)
+  };
+}
+
+function addFractions(left, right) {
+  return {
+    numerator: left.numerator * right.denominator + right.numerator * left.denominator,
+    denominator: left.denominator * right.denominator
+  };
+}
+
+function subtractFractions(left, right) {
+  return addFractions(left, { numerator: -right.numerator, denominator: right.denominator });
+}
+
+function fractionToNumber(value) {
+  return Number(value.numerator) / Number(value.denominator);
+}
+
+function roundFraction(value, scale) {
+  const scaledNumerator = value.numerator * 10n ** BigInt(scale);
+  const negative = scaledNumerator < 0n;
+  const absolute = negative ? -scaledNumerator : scaledNumerator;
+  let rounded = absolute / value.denominator;
+  if ((absolute % value.denominator) * 2n >= value.denominator) rounded += 1n;
+  const signed = negative ? -rounded : rounded;
+  return Number(signed) / 10 ** scale;
+}
+
 function roundAmount(value, scale) {
-  const factor = 10 ** scale;
-  return Math.round((value + Number.EPSILON) * factor) / factor;
+  if (!Number.isInteger(scale) || scale < 0 || scale > 6) return NaN;
+  const fraction = decimalFraction(value);
+  return fraction ? roundFraction(fraction, scale) : NaN;
 }
 
 function getInputValue(input, profile, operation, period) {
@@ -54,13 +120,57 @@ function getInputValue(input, profile, operation, period) {
 
 function inputIsProvided(input, profile, operation, period) {
   const value = getInputValue(input, profile, operation, period);
+  if (NUMERIC_INPUTS.has(input)) return Number.isFinite(value) && value >= 0;
   if (typeof value === "string") return value.trim().length > 0;
-  return Number.isFinite(value) && value >= 0;
+  return false;
 }
 
-function getSaleBase(base, operation) {
-  if (base === "gross_sale") return operation.grossSale;
-  return operation.grossSale + operation.freight - operation.discounts - operation.returns;
+function getSaleBaseFraction(base, operation) {
+  const grossSale = decimalFraction(operation.grossSale);
+  if (!grossSale) return null;
+  if (base === "gross_sale") return grossSale;
+  const freight = decimalFraction(operation.freight ?? 0);
+  const discounts = decimalFraction(operation.discounts ?? 0);
+  const returns = decimalFraction(operation.returns ?? 0);
+  if (!freight || !discounts || !returns) return null;
+  return subtractFractions(addFractions(grossSale, freight), addFractions(discounts, returns));
+}
+
+function validateCoverageDeclaration(coverage, tax) {
+  const errors = [];
+  if (coverage === undefined) return errors;
+  if (!coverage || typeof coverage !== "object" || Array.isArray(coverage)) {
+    return ["A declaração de cobertura tributária precisa ser um objeto."];
+  }
+  if (!isNonEmptyString(coverage.id)) errors.push("A cobertura tributária precisa de um identificador.");
+  if (!coverage.scope || typeof coverage.scope !== "object" || Array.isArray(coverage.scope)) {
+    errors.push("A cobertura tributária precisa declarar o escopo do cenário.");
+  } else {
+    for (const field of REQUIRED_SCOPE_FIELDS) {
+      if (!isNonEmptyString(coverage.scope[field])) errors.push(`Escopo da cobertura sem ${field}.`);
+    }
+    if (coverage.scope.regime === "ANY") errors.push("A cobertura precisa identificar o regime tributário.");
+  }
+  if (!Array.isArray(coverage.requiredTaxes) || coverage.requiredTaxes.length === 0 ||
+      coverage.requiredTaxes.some((requiredTax) => !isNonEmptyString(requiredTax))) {
+    errors.push("A cobertura tributária precisa declarar os tributos exigidos.");
+  } else {
+    if (new Set(coverage.requiredTaxes).size !== coverage.requiredTaxes.length) {
+      errors.push("A lista de tributos exigidos pela cobertura contém duplicatas.");
+    }
+    if (!coverage.requiredTaxes.includes(tax)) {
+      errors.push("A cobertura tributária precisa incluir o tributo da regra.");
+    }
+  }
+  if (coverage.status !== "approved" || !isNonEmptyString(coverage.reviewer) ||
+      !isISODate(coverage.reviewedAt)) {
+    errors.push("A cobertura tributária precisa de aprovação e revisão registradas.");
+  }
+  if (coverage.validation?.testsPassed !== true || !Array.isArray(coverage.validation?.testCases) ||
+      coverage.validation.testCases.length === 0) {
+    errors.push("A cobertura tributária precisa de casos de teste aprovados.");
+  }
+  return errors;
 }
 
 function validateRule(rule) {
@@ -74,6 +184,7 @@ function validateRule(rule) {
   }
   if (rule.effectiveFrom && !isISODate(rule.effectiveFrom)) errors.push("Data inicial de vigência inválida.");
   if (rule.effectiveTo && !isISODate(rule.effectiveTo)) errors.push("Data final de vigência inválida.");
+  errors.push(...validateCoverageDeclaration(rule.coverage, rule.tax));
 
   if (!rule.scope || typeof rule.scope !== "object") {
     errors.push("Escopo fiscal ausente.");
@@ -127,11 +238,16 @@ function validateRule(rule) {
         errors.push("A regra progressiva precisa ter faixas explícitas.");
       } else {
         let previousUpperBound = 0;
+        const hasExplicitLowerBounds = calculation.brackets.some((bracket) =>
+          bracket && typeof bracket === "object" && bracket.from !== undefined
+        );
         for (const bracket of calculation.brackets) {
-          if (!Number.isFinite(bracket.upTo) || bracket.upTo <= previousUpperBound ||
+          if (!bracket || typeof bracket !== "object" || Array.isArray(bracket) ||
+              !Number.isFinite(bracket.upTo) || bracket.upTo <= previousUpperBound ||
+              (hasExplicitLowerBounds && (!Number.isFinite(bracket.from) || bracket.from !== previousUpperBound)) ||
               !Number.isFinite(bracket.nominalRatePercent) || bracket.nominalRatePercent < 0 || bracket.nominalRatePercent > 100 ||
               !Number.isFinite(bracket.deductionAmount) || bracket.deductionAmount < 0) {
-            errors.push("As faixas progressivas são inválidas ou não estão em ordem crescente.");
+            errors.push("As faixas progressivas são inválidas, não estão em ordem crescente ou contêm lacunas.");
             break;
           }
           previousUpperBound = bracket.upTo;
@@ -219,7 +335,17 @@ function matchScope(rule, profile, operation) {
 
 function calculateComponent(rule, profile, operation, period) {
   const calculation = rule.calculation;
-  const baseAmount = getSaleBase(calculation.base, operation);
+  const baseFraction = getSaleBaseFraction(calculation.base, operation);
+  if (!baseFraction || baseFraction.numerator < 0n) {
+    return {
+      status: "unavailable",
+      message: "A base de cálculo da regra é inválida ou negativa."
+    };
+  }
+  const baseAmount = fractionToNumber(baseFraction);
+  if (!Number.isFinite(baseAmount)) {
+    return { status: "unavailable", message: "A base de cálculo excede o intervalo numérico suportado." };
+  }
   const scale = calculation.rounding.scale;
   let ratePercent = null;
   let amount;
@@ -228,42 +354,79 @@ function calculateComponent(rule, profile, operation, period) {
 
   if (calculation.type === "operation_rate") {
     ratePercent = calculation.ratePercent;
-    amount = roundAmount(baseAmount * ratePercent / 100, scale);
+    const rateFraction = decimalFraction(ratePercent);
+    const percentageAmount = divideFractions(
+      multiplyFractions(baseFraction, rateFraction),
+      { numerator: 100n, denominator: 1n }
+    );
+    amount = roundFraction(percentageAmount, scale);
     formula = `${calculation.base} × ${ratePercent}%`;
   } else if (calculation.type === "effective_revenue_rate") {
-    const revenue12m = profile.revenue12m;
-    if (!Number.isFinite(revenue12m) || revenue12m <= 0) {
+    const revenue12m = decimalFraction(profile.revenue12m);
+    if (!revenue12m || revenue12m.numerator <= 0n) {
       return {
         status: "unavailable",
         message: "A receita acumulada é zero ou não permite selecionar uma faixa; não foi estimada uma alíquota."
       };
     }
-    const bracket = calculation.brackets.find((candidate) => revenue12m <= candidate.upTo);
+    const revenue12mAmount = fractionToNumber(revenue12m);
+    const bracket = calculation.brackets.find((candidate) =>
+      revenue12mAmount > (candidate.from ?? 0) && revenue12mAmount <= candidate.upTo
+    );
     if (!bracket) {
       return {
         status: "unavailable",
         message: "A receita acumulada está fora das faixas aprovadas; não foi estimada uma alíquota."
       };
     }
-    ratePercent = Math.max(0, bracket.nominalRatePercent - bracket.deductionAmount * 100 / revenue12m);
-    amount = roundAmount(baseAmount * ratePercent / 100, scale);
+    const nominalRate = decimalFraction(bracket.nominalRatePercent);
+    const deduction = decimalFraction(bracket.deductionAmount);
+    const deductionRate = divideFractions(
+      multiplyFractions(deduction, { numerator: 100n, denominator: 1n }),
+      revenue12m
+    );
+    const effectiveRate = subtractFractions(nominalRate, deductionRate);
+    if (effectiveRate.numerator < 0n) {
+      return {
+        status: "unavailable",
+        message: "A faixa selecionada produz uma alíquota efetiva negativa."
+      };
+    }
+    ratePercent = fractionToNumber(effectiveRate);
+    amount = roundFraction(
+      divideFractions(multiplyFractions(baseFraction, effectiveRate), { numerator: 100n, denominator: 1n }),
+      scale
+    );
     formula = `(RBT12 × alíquota nominal − parcela a deduzir) ÷ RBT12; venda × alíquota efetiva`;
   } else {
-    if (period.type !== calculation.periodType || period.grossRevenue <= 0 ||
+    if (period.type !== calculation.periodType || !Number.isFinite(period.grossRevenue) ||
+        !Number.isFinite(period.taxAmount) || period.grossRevenue <= 0 ||
         period.taxAmount < 0 || baseAmount > period.grossRevenue) {
       return {
         status: "unavailable",
         message: "Os dados do período não permitem ratear o tributo de forma válida."
       };
     }
+    const periodTax = decimalFraction(period.taxAmount);
+    const periodRevenue = decimalFraction(period.grossRevenue);
     componentType = "period_allocation";
-    amount = roundAmount(period.taxAmount * baseAmount / period.grossRevenue, scale);
+    amount = roundFraction(
+      divideFractions(multiplyFractions(periodTax, baseFraction), periodRevenue),
+      scale
+    );
     formula = `tributo do período × ${calculation.base} ÷ receita bruta do período`;
+  }
+  if (!Number.isFinite(amount) || amount < 0) {
+    return {
+      status: "unavailable",
+      message: "O resultado da regra excede o intervalo numérico suportado ou é inválido."
+    };
   }
 
   return {
     status: "calculated",
     component: {
+      status: "calculated",
       tax: rule.tax,
       ruleId: rule.id,
       version: rule.version,
@@ -289,7 +452,18 @@ function calculateComponent(rule, profile, operation, period) {
   };
 }
 
-function calculateSale({ grossSale, profile, rules, date, operation = {}, period = {}, datasetVersion = null }) {
+function calculateSale(input = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { status: "invalid", message: "Os dados da operação precisam ser informados em um objeto válido." };
+  }
+  const { grossSale, profile, rules, date, datasetVersion = null } = input;
+  const operation = input.operation ?? {};
+  const period = input.period ?? {};
+  if (!operation || typeof operation !== "object" || Array.isArray(operation) ||
+      !period || typeof period !== "object" || Array.isArray(period) ||
+      (profile !== undefined && profile !== null && (typeof profile !== "object" || Array.isArray(profile)))) {
+    return { status: "invalid", message: "Perfil, operação e período precisam ser objetos válidos." };
+  }
   const saleOperation = { ...operation, grossSale: operation.grossSale ?? grossSale };
   if (!Number.isFinite(saleOperation.grossSale) || saleOperation.grossSale < 0 ||
       ["discounts", "freight", "returns"].some((field) =>
@@ -309,22 +483,25 @@ function calculateSale({ grossSale, profile, rules, date, operation = {}, period
       message: "A quantidade da operação precisa ser maior que zero."
     };
   }
-  const numericInputs = [
-    "profile.revenue12m",
-    "profile.payroll12m",
-    "period.grossRevenue",
-    "period.taxAmount"
-  ];
-  for (const input of numericInputs) {
-    const value = getInputValue(input, profile || {}, saleOperation, period || {});
+  const saleProfile = profile || {};
+  const salePeriod = period || {};
+  for (const inputName of NUMERIC_INPUTS) {
+    const value = getInputValue(inputName, saleProfile, saleOperation, salePeriod);
     if (value !== undefined && value !== null && (!Number.isFinite(value) || value < 0)) {
       return {
         status: "invalid",
-        message: `${input} deve ser um número igual ou maior que zero.`
+        message: `${inputName} deve ser um número igual ou maior que zero.`
       };
     }
   }
-  if (getSaleBase("net_sale", saleOperation) < 0) {
+  const netSaleBase = getSaleBaseFraction("net_sale", saleOperation);
+  if (!netSaleBase || !Number.isFinite(fractionToNumber(netSaleBase))) {
+    return {
+      status: "invalid",
+      message: "A base líquida da venda não pode ser calculada com os valores informados."
+    };
+  }
+  if (netSaleBase.numerator < 0n) {
     return {
       status: "invalid",
       message: "Descontos e devoluções não podem superar a venda bruta somada ao frete."
@@ -352,8 +529,6 @@ function calculateSale({ grossSale, profile, rules, date, operation = {}, period
     };
   }
 
-  const saleProfile = profile || {};
-  const salePeriod = period || {};
   const applicable = [];
   const missingInputs = new Set();
   for (const rule of candidates) {
@@ -396,10 +571,51 @@ function calculateSale({ grossSale, profile, rules, date, operation = {}, period
   }
 
   const components = [];
+  const appliedRules = [];
   for (const rule of byTax.values()) {
     const result = calculateComponent(rule, saleProfile, saleOperation, salePeriod);
     if (result.status !== "calculated") return result;
     components.push(result.component);
+    appliedRules.push(rule);
+  }
+  const declarations = appliedRules.map((rule) => rule.coverage);
+  const declaration = declarations[0];
+  const sameCoverage = declaration && declarations.every((candidate) =>
+    candidate &&
+    candidate.id === declaration.id &&
+    [...candidate.requiredTaxes].sort().join("\u0000") === [...declaration.requiredTaxes].sort().join("\u0000") &&
+    REQUIRED_SCOPE_FIELDS.every((field) => candidate.scope[field] === declaration.scope[field])
+  );
+  const coverageScope = sameCoverage
+    ? matchScope({ scope: declaration.scope }, saleProfile, saleOperation)
+    : null;
+  const requiredTaxes = sameCoverage ? [...declaration.requiredTaxes] : [];
+  const calculatedTaxes = components.map((component) => component.tax);
+  const missingTaxes = sameCoverage
+    ? requiredTaxes.filter((tax) => !byTax.has(tax))
+    : [];
+  if (!sameCoverage || !coverageScope?.matches || missingTaxes.length > 0 ||
+      calculatedTaxes.some((tax) => !requiredTaxes.includes(tax))) {
+    return {
+      status: "partial",
+      components,
+      coverage: {
+        status: !sameCoverage ? "undefined" : !coverageScope?.matches ? "scope-mismatch" : "incomplete",
+        requiredTaxes,
+        calculatedTaxes,
+        missingTaxes,
+        message: sameCoverage
+          ? coverageScope?.matches
+            ? "A cobertura aprovada não está completa para esta operação; o total foi bloqueado."
+            : "O escopo da cobertura aprovada não corresponde à operação; o total foi bloqueado."
+          : "Não há uma definição de cobertura tributária aprovada e consistente; o total da operação foi bloqueado."
+      },
+      message: sameCoverage
+        ? coverageScope?.matches
+          ? "Há tributo(s) aplicável(is) sem regra calculada; somente os componentes individuais são exibidos."
+          : "A declaração de cobertura não corresponde ao cenário; somente os componentes individuais são exibidos."
+        : "Há componentes individuais calculados, mas o conjunto de tributos aplicáveis não está validado."
+    };
   }
   const operationAmount = roundAmount(components
     .filter((component) => component.componentType === "operation_tax")
@@ -408,32 +624,51 @@ function calculateSale({ grossSale, profile, rules, date, operation = {}, period
     .filter((component) => component.componentType === "period_allocation")
     .reduce((total, component) => total + component.amount, 0), 2);
   const amount = roundAmount(operationAmount + allocatedPeriodAmount, 2);
+  if (![operationAmount, allocatedPeriodAmount, amount].every(Number.isFinite)) {
+    return {
+      status: "unavailable",
+      message: "O total excede o intervalo numérico suportado."
+    };
+  }
   const ratePercent = allocatedPeriodAmount === 0 && saleOperation.grossSale > 0
     ? operationAmount / saleOperation.grossSale * 100
     : null;
 
   return {
-    status: "calculated",
+    status: "complete",
     basis: saleOperation.grossSale,
     ratePercent,
     operationAmount,
     allocatedPeriodAmount,
     amount,
     components,
+    coverage: { status: "complete", id: declaration.id, requiredTaxes, calculatedTaxes },
     datasetVersion,
     disclaimer: "Resultado orientativo restrito às regras publicadas e à fórmula suportada. Confirme com contador especializado."
   };
 }
 
-function comparePeriods({ grossSale, profile, currentRules, futureRules, currentDate, futureDate, operation, period, datasetVersion }) {
+function comparePeriods(input = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return {
+      status: "unavailable",
+      current: { status: "invalid", message: "Os dados da comparação precisam ser informados em um objeto válido." },
+      future: { status: "invalid", message: "Os dados da comparação precisam ser informados em um objeto válido." },
+      message: "A comparação exige dados válidos e regras publicadas e validadas para os dois períodos."
+    };
+  }
+  const { grossSale, profile, currentRules, futureRules, currentDate, futureDate, operation, period, datasetVersion } = input;
   const current = calculateSale({ grossSale, profile, rules: currentRules, date: currentDate, operation, period, datasetVersion });
   const future = calculateSale({ grossSale, profile, rules: futureRules, date: futureDate, operation, period, datasetVersion });
-  if (current.status !== "calculated" || future.status !== "calculated") {
+  if (current.status !== "complete" || future.status !== "complete") {
+    const hasPartial = current.status === "partial" || future.status === "partial";
     return {
       status: "unavailable",
       current,
       future,
-      message: "A comparação exige regras publicadas e validadas para os dois períodos."
+      message: hasPartial
+        ? "A comparação exige cobertura tributária completa e validada nos dois períodos; totais parciais foram bloqueados."
+        : "A comparação exige regras publicadas e validadas para os dois períodos."
     };
   }
 
@@ -444,9 +679,9 @@ function comparePeriods({ grossSale, profile, currentRules, futureRules, current
     rateDifferencePercentagePoints: Number.isFinite(current.ratePercent) && Number.isFinite(future.ratePercent)
       ? roundAmount(future.ratePercent - current.ratePercent, 6)
       : null,
-    operationAmountDifference: future.operationAmount - current.operationAmount,
-    allocatedPeriodAmountDifference: future.allocatedPeriodAmount - current.allocatedPeriodAmount,
-    taxAmountDifference: future.amount - current.amount
+    operationAmountDifference: roundAmount(future.operationAmount - current.operationAmount, 2),
+    allocatedPeriodAmountDifference: roundAmount(future.allocatedPeriodAmount - current.allocatedPeriodAmount, 2),
+    taxAmountDifference: roundAmount(future.amount - current.amount, 2)
   };
 }
 
@@ -455,6 +690,7 @@ const taxEngine = {
   comparePeriods,
   isISODate,
   publishRule,
+  roundAmount,
   validateRule
 };
 

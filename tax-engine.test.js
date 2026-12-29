@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { calculateSale, comparePeriods, publishRule } = require("./tax-engine");
+const { calculateSale, comparePeriods, publishRule, roundAmount } = require("./tax-engine");
 
 const today = "2026-12-16";
 const profile = {
@@ -63,6 +63,27 @@ function approvedRule(overrides = {}) {
     },
     review: { status: "approved", reviewer: "Test reviewer", reviewedAt: "2026-12-10" },
     validation: { testsPassed: true, testCases: ["test-only"] },
+    coverage: {
+      id: "test-scenario",
+      scope: {
+        regime: profile.regime,
+        activityCode: profile.activityCode,
+        itemKind: profile.itemKind,
+        itemCode: profile.itemCode,
+        originState: profile.originState,
+        destinationState: profile.destinationState,
+        channel: profile.channel,
+        originMunicipality: profile.originMunicipality,
+        destinationMunicipality: profile.destinationMunicipality,
+        nature: operation.nature,
+        buyerType: operation.buyerType
+      },
+      requiredTaxes: ["TEST_TAX"],
+      status: "approved",
+      reviewer: "Test reviewer",
+      reviewedAt: "2026-12-10",
+      validation: { testsPassed: true, testCases: ["test-only"] }
+    },
     ...overrides
   };
 }
@@ -87,6 +108,22 @@ test("a scoped operation rule does not require unrelated profile inputs", () => 
       destinationMunicipality: "ANY",
       nature: operation.nature,
       buyerType: operation.buyerType
+    },
+    coverage: {
+      ...approvedRule().coverage,
+      scope: {
+        regime: profile.regime,
+        activityCode: "ANY",
+        itemKind: profile.itemKind,
+        itemCode: "ANY",
+        originState: "ANY",
+        destinationState: "ANY",
+        channel: "ANY",
+        originMunicipality: "ANY",
+        destinationMunicipality: "ANY",
+        nature: operation.nature,
+        buyerType: operation.buyerType
+      }
     }
   });
   const result = calculateSale({
@@ -96,7 +133,7 @@ test("a scoped operation rule does not require unrelated profile inputs", () => 
     rules: [scopedRule],
     date: today
   });
-  assert.equal(result.status, "calculated");
+  assert.equal(result.status, "complete");
   assert.equal(result.amount, 5);
 });
 
@@ -121,10 +158,79 @@ test("does not apply an AI draft or a rule missing its legal source", () => {
 
 test("calculates only a validated, in-force exact-scope rule and returns its source", () => {
   const result = calculateSale({ grossSale: 100, operation, profile, rules: [approvedRule()], date: today });
-  assert.equal(result.status, "calculated");
+  assert.equal(result.status, "complete");
   assert.equal(result.ratePercent, 5);
   assert.equal(result.amount, 5);
   assert.equal(result.components[0].source, "https://official.example.invalid/law");
+});
+
+test("exposes a calculated tax component but blocks the operation total without validated coverage", () => {
+  const result = calculateSale({
+    grossSale: 100,
+    operation,
+    profile,
+    rules: [approvedRule({ coverage: undefined })],
+    date: today
+  });
+  assert.equal(result.status, "partial");
+  assert.equal(result.components[0].status, "calculated");
+  assert.equal(result.components[0].amount, 5);
+  assert.equal(result.amount, undefined);
+  assert.equal(result.coverage.status, "undefined");
+});
+
+test("blocks totals when an approved coverage declaration names an uncalculated tax", () => {
+  const rule = approvedRule({
+    coverage: {
+      ...approvedRule().coverage,
+      requiredTaxes: ["TEST_TAX", "OTHER_TAX"]
+    }
+  });
+  const result = calculateSale({ grossSale: 100, operation, profile, rules: [rule], date: today });
+  assert.equal(result.status, "partial");
+  assert.deepEqual(result.coverage.missingTaxes, ["OTHER_TAX"]);
+  assert.equal(result.amount, undefined);
+});
+
+test("blocks totals when the declared coverage scope differs from the matched rule scenario", () => {
+  const wildcardScope = {
+    regime: profile.regime,
+    activityCode: "ANY",
+    itemKind: profile.itemKind,
+    itemCode: "ANY",
+    originState: "ANY",
+    destinationState: "ANY",
+    channel: "ANY",
+    originMunicipality: "ANY",
+    destinationMunicipality: "ANY",
+    nature: operation.nature,
+    buyerType: operation.buyerType
+  };
+  const rule = approvedRule({
+    scope: wildcardScope,
+    coverage: { ...approvedRule().coverage, scope: { ...wildcardScope, channel: "ecommerce" } }
+  });
+  const result = calculateSale({
+    grossSale: 100,
+    operation,
+    profile: { regime: profile.regime, itemKind: profile.itemKind },
+    rules: [rule],
+    date: today
+  });
+  assert.equal(result.status, "partial");
+  assert.equal(result.coverage.status, "scope-mismatch");
+  assert.equal(result.amount, undefined);
+});
+
+test("rejects malformed or unreviewed tax coverage declarations", () => {
+  for (const coverage of [
+    { ...approvedRule().coverage, requiredTaxes: ["TEST_TAX", "TEST_TAX"] },
+    { ...approvedRule().coverage, requiredTaxes: ["OTHER_TAX"] },
+    { ...approvedRule().coverage, status: "pending" },
+    { ...approvedRule().coverage, validation: { testsPassed: false, testCases: [] } }
+  ]) {
+    assert.equal(publishRule(approvedRule({ status: "proposed", coverage })).published, false);
+  }
 });
 
 test("blocks publication when review or tests are missing", () => {
@@ -197,10 +303,29 @@ test("does not claim a period comparison when either rule base is missing", () =
   assert.equal(result.status, "unavailable");
 });
 
+test("does not compare periods when component rules lack validated coverage", () => {
+  const noCoverage = approvedRule({ coverage: undefined });
+  const result = comparePeriods({
+    grossSale: 100,
+    operation,
+    profile,
+    currentRules: [noCoverage],
+    futureRules: [approvedRule({ id: "future", coverage: undefined })],
+    currentDate: today,
+    futureDate: "2027-01-01"
+  });
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.current.status, "partial");
+  assert.equal(result.future.status, "partial");
+  assert.equal(result.current.amount, undefined);
+  assert.equal(result.taxAmountDifference, undefined);
+});
+
 test("public catalog has no published rates until validated rules are added", () => {
   const catalog = require("./tax-rules.json");
   assert.equal(catalog.status, "no-approved-rules");
   assert.equal(catalog.calculationEnabled, false);
+  assert.equal(catalog.autopublish, false);
   assert.deepEqual(catalog.rules, []);
 });
 
@@ -260,12 +385,94 @@ test("calculates a progressive effective rate from an explicitly scoped table", 
     requiredInputs: ["operation.grossSale", "operation.nature", "operation.buyerType", "profile.revenue12m"]
   });
   const result = calculateSale({ grossSale: 100, operation, profile, rules: [rule], date: today, datasetVersion: "test-v2" });
-  assert.equal(result.status, "calculated");
+  assert.equal(result.status, "complete");
   assert.equal(result.components[0].ratePercent, 5.5);
   assert.equal(result.components[0].amount, 5.5);
   assert.equal(result.components[0].formula.includes("parcela a deduzir"), true);
   assert.equal(result.components[0].inputs["profile.revenue12m"], profile.revenue12m);
   assert.equal(result.datasetVersion, "test-v2");
+});
+
+test("uses contiguous explicit progressive range boundaries", () => {
+  const rule = approvedRule({
+    calculation: {
+      type: "effective_revenue_rate",
+      base: "gross_sale",
+      brackets: [
+        { from: 0, upTo: 100000, nominalRatePercent: 5, deductionAmount: 0 },
+        { from: 100000, upTo: 200000, nominalRatePercent: 8, deductionAmount: 3000 }
+      ],
+      rounding: { mode: "half-up", scale: 2 }
+    },
+    requiredInputs: ["operation.grossSale", "operation.nature", "operation.buyerType", "profile.revenue12m"]
+  });
+  const atBoundary = calculateSale({
+    grossSale: 100,
+    operation,
+    profile: { ...profile, revenue12m: 100000 },
+    rules: [rule],
+    date: today
+  });
+  const aboveBoundary = calculateSale({
+    grossSale: 100,
+    operation,
+    profile: { ...profile, revenue12m: 100000.01 },
+    rules: [rule],
+    date: today
+  });
+  assert.equal(atBoundary.components[0].ratePercent, 5);
+  assert.ok(Math.abs(aboveBoundary.components[0].ratePercent - (8 - 300000 / 100000.01)) < 1e-10);
+});
+
+test("rejects progressive brackets with invalid bounds, gaps, or unordered limits", () => {
+  for (const brackets of [
+    [{ from: 0, upTo: 100000, nominalRatePercent: 5, deductionAmount: 0 },
+      { from: 110000, upTo: 200000, nominalRatePercent: 8, deductionAmount: 3000 }],
+    [{ from: 0, upTo: 100000, nominalRatePercent: 5, deductionAmount: 0 },
+      { from: 100000, upTo: 90000, nominalRatePercent: 8, deductionAmount: 3000 }],
+    [{ from: -1, upTo: 100000, nominalRatePercent: 5, deductionAmount: 0 }],
+    [null]
+  ]) {
+    const rule = approvedRule({
+      status: "proposed",
+      calculation: {
+        type: "effective_revenue_rate",
+        base: "gross_sale",
+        brackets,
+        rounding: { mode: "half-up", scale: 2 }
+      },
+      requiredInputs: ["operation.grossSale", "operation.nature", "operation.buyerType", "profile.revenue12m"]
+    });
+    assert.equal(publishRule(rule).published, false);
+    assert.ok(publishRule(rule).errors.some((error) => /faixas progressivas/.test(error)));
+  }
+});
+
+test("rounds positive and negative exact ties half-up at scales zero through four", () => {
+  for (let scale = 0; scale <= 4; scale += 1) {
+    const midpoint = 1 + 0.5 / (10 ** scale);
+    const expected = 1 + 1 / (10 ** scale);
+    assert.equal(roundAmount(midpoint, scale), expected);
+    assert.equal(roundAmount(-midpoint, scale), -expected);
+  }
+  assert.equal(roundAmount(1.005, 2), 1.01);
+  assert.equal(roundAmount(-1.005, 2), -1.01);
+  assert.equal(roundAmount(1.23454, 4), 1.2345);
+  assert.equal(roundAmount(-1.23454, 4), -1.2345);
+});
+
+test("blocks malformed numeric inputs instead of coercing or defaulting them", () => {
+  for (const input of [
+    undefined,
+    null,
+    {},
+    { grossSale: "100", operation: { ...operation, grossSale: undefined }, profile, rules: [approvedRule()], date: today },
+    { grossSale: 100, operation: { ...operation, freight: "not-a-number" }, profile, rules: [approvedRule()], date: today },
+    { grossSale: 100, operation, profile: { ...profile, revenue12m: "120000" }, rules: [approvedRule()], date: today }
+  ]) {
+    assert.doesNotThrow(() => calculateSale(input));
+    assert.notEqual(calculateSale(input).status, "complete");
+  }
 });
 
 test("keeps period allocations separate from taxes calculated on the sale", () => {
@@ -294,7 +501,7 @@ test("keeps period allocations separate from taxes calculated on the sale", () =
     rules: [rule],
     date: today
   });
-  assert.equal(result.status, "calculated");
+  assert.equal(result.status, "complete");
   assert.equal(result.operationAmount, 0);
   assert.equal(result.allocatedPeriodAmount, 5);
   assert.equal(result.components[0].componentType, "period_allocation");
@@ -372,6 +579,6 @@ test("selects separately versioned rules by operation date across transition yea
   ];
   const years = ["2026-06-01", "2027-06-01", "2029-06-01", "2032-06-01", "2033-06-01"];
   const results = years.map((date) => calculateSale({ grossSale: 100, operation, profile, rules, date }));
-  assert.deepEqual(results.map((result) => result.status), ["calculated", "calculated", "calculated", "calculated", "calculated"]);
+  assert.deepEqual(results.map((result) => result.status), ["complete", "complete", "complete", "complete", "complete"]);
   assert.deepEqual(results.map((result) => result.amount), [5, 7, 9, 9, 9]);
 });
