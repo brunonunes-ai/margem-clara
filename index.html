@@ -484,26 +484,30 @@
           <p class="hint" id="monthly-regime-hint">Selecione MEI ou Simples Nacional no regime tributário para ver a estimativa mensal de 2026.</p>
         <div id="simples-panel" class="breakdown" aria-labelledby="simples-title" hidden>
           <h3 id="simples-title">Estimativa mensal do Simples Nacional — comércio, 2026</h3>
-          <p class="hint">DAS unificado demonstrativo para a primeira faixa do Anexo I, separado da venda. Inclui também IRPJ, CSLL e contribuição previdenciária; não é apenas imposto sobre consumo. Não apura valor devido nem substitui o PGDAS-D ou orientação profissional. A revisão por IA não garante correção fiscal.</p>
+          <p class="hint">DAS unificado demonstrativo para as faixas 1 a 5 do Anexo I, separado da venda. Inclui IRPJ, CSLL e contribuição previdenciária. Não apura valor devido nem substitui o PGDAS-D ou orientação profissional. Não calcula ICMS-ST já retido, complemento, ressarcimento ou outros tributos recolhidos fora do DAS.</p>
           <div class="field-grid" style="margin-top: 12px">
             <div class="field">
               <label for="simples-competence">Competência do mês</label>
               <input id="simples-competence" type="month" min="2026-01" max="2026-12">
             </div>
             <div class="field">
-              <label for="simples-monthly-revenue">Receita bruta do comércio no mês</label>
-              <div class="input-wrap"><span class="prefix">R$</span><input id="simples-monthly-revenue" class="with-prefix" type="number" min="0.01" max="180000" step="0.01"></div>
+              <label for="simples-monthly-revenue">Receita mensal sem ICMS-ST</label>
+              <div class="input-wrap"><span class="prefix">R$</span><input id="simples-monthly-revenue" class="with-prefix" type="number" min="0" max="3600000" step="0.01" placeholder="Informe, inclusive zero"></div>
+            </div>
+            <div class="field">
+              <label for="simples-st-revenue">Receita mensal com ICMS-ST já retido</label>
+              <div class="input-wrap"><span class="prefix">R$</span><input id="simples-st-revenue" class="with-prefix" type="number" min="0" max="3600000" step="0.01" placeholder="Informe, inclusive zero"></div>
             </div>
             <div class="field full">
-              <p class="hint">Informe no campo “Faturamento bruto (últimos 12 meses)” a receita dos 12 meses anteriores à competência. O cálculo aceita até R$ 180 mil nessa receita e na receita mensal.</p>
+              <p class="hint">Informe o faturamento total da empresa nos 12 meses anteriores à competência, incluindo receitas com e sem ST. A soma mensal deve conter toda a receita do comércio no mês; informe zero no segmento sem vendas. Ambos os valores totais são limitados a R$ 3,6 milhões nesta estimativa.</p>
               <label for="simples-conditions">Confirma todas as condições abaixo?</label>
               <select id="simples-conditions"><option value="">Selecione</option><option value="yes">Sim, confirmo todas</option><option value="no">Não ou não sei</option></select>
-              <p class="hint">Empresa optante pelo Simples há pelo menos 12 meses completos; receita mensal exclusivamente de comércio enquadrado no Anexo I, tributada integralmente no DAS, sem segregação, isenção, redução, imunidade, substituição tributária, tributação monofásica, retenção ou recolhimento à parte; sem situação especial ou impedimento de recolhimento do ICMS no DAS. A receita informada observa as regras fiscais de receita bruta. Outros casos não são cobertos.</p>
+              <p class="hint">Empresa optante pelo Simples há pelo menos 12 meses completos, sem excesso de limite ou sublimite e com ICMS das receitas sem ST recolhido no DAS; receita mensal exclusivamente de revenda nacional de mercadorias do Anexo I; nas receitas com ST, a empresa é substituída e o ICMS foi retido anteriormente. Não há substituição de PIS/Cofins, tributação monofásica, isenção, redução, imunidade, retenção ou outra situação especial. Receitas e competência seguem as regras aplicáveis ao PGDAS-D. Outros casos não são cobertos.</p>
             </div>
           </div>
           <p class="hint">O resultado atualiza automaticamente ao preencher as premissas.</p>
           <p class="hint" id="simples-result" role="status" aria-live="polite" style="white-space: pre-line">Informe as premissas para estimar.</p>
-          <p class="hint"><a href="https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48430" target="_blank" rel="noopener noreferrer">Fonte: Anexo I da Resolução CGSN nº 140/2018</a>. A tabela e as condições não foram homologadas por contador neste projeto.</p>
+          <p class="hint">Fontes: <a href="https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/92278/anexo/48430" target="_blank" rel="noopener noreferrer">Anexo I da Resolução CGSN nº 140/2018</a> e <a href="https://www8.receita.fazenda.gov.br/SimplesNacional/Arquivos/manual/MANUAL_PGDAS-D_2018_V4.pdf" target="_blank" rel="noopener noreferrer">Manual do PGDAS-D</a>. A estimativa não foi homologada por contador.</p>
         </div>
         <div id="mei-panel" class="breakdown" aria-labelledby="das-mei-title" hidden>
           <h3 id="das-mei-title">Estimativa mensal do DAS-MEI geral — 2026</h3>
@@ -982,7 +986,7 @@
       }
 
       function clearMonthlyPremises() {
-        for (const id of ["revenue-12m", "simples-monthly-revenue", "simples-conditions", "mei-active", "mei-activity", "mei-ordinary"]) {
+        for (const id of ["revenue-12m", "simples-monthly-revenue", "simples-st-revenue", "simples-conditions", "mei-active", "mei-activity", "mei-ordinary"]) {
           $(id).value = "";
         }
       }
@@ -1167,7 +1171,8 @@
           kind,
           eligible: $("simples-conditions").value,
           revenue12m: $("revenue-12m").value,
-          monthlyRevenue: $("simples-monthly-revenue").value
+          regularRevenue: $("simples-monthly-revenue").value,
+          stRevenue: $("simples-st-revenue").value
         };
       }
 
@@ -1175,7 +1180,7 @@
         const premises = simplesInputs();
         const result = SimplesComercio2026.estimate(premises);
         $("simples-result").textContent = result.status === "estimated"
-          ? `Estimativa do DAS unificado para ${result.competence}: ${fmt(result.amount)}\nReceita mensal informada: ${fmt(Number($("simples-monthly-revenue").value))} × 4% (1ª faixa do Anexo I).\nDemonstrativo, sem valor fiscal; não é valor devido. Confira no PGDAS-D.`
+          ? `Estimativa do DAS unificado para ${result.competence}: ${fmt(result.amount)}\nFaixa ${result.bracket} do Anexo I · alíquota nominal: ${result.nominalRate.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% · dedução: ${fmt(result.deduction)} · alíquota efetiva: ${result.effectiveRate.toLocaleString("pt-BR", { maximumFractionDigits: 6 })}%.\nReceita sem ST: ${fmt(Number(premises.regularRevenue))} → ${fmt(result.regularAmount)}\nReceita com ICMS-ST retido: ${fmt(Number(premises.stRevenue))} → ${fmt(result.stAmount)} (excluída a parcela de ICMS de ${result.icmsShare.toLocaleString("pt-BR")}% da alíquota efetiva).\nEstimativa com arredondamento de cada segmento ao centavo; pode divergir do PGDAS-D. Não inclui ICMS-ST nem outros valores fora do DAS. Demonstrativo, sem valor fiscal; confira no PGDAS-D.`
           : `Cálculo indisponível: ${result.message}`;
       }
 
@@ -1203,7 +1208,7 @@
         }[$("mei-activity").value];
         $("mei-result").textContent = `Estimativa mensal para ${result.competence}: ${fmt(result.total)}\n${components}\nPremissas informadas: MEI geral ativo; incidência de ${activity}; sem isenção, remissão, afastamento ou outra situação especial.\nVersão: ${result.version}\nFundamento: ${result.legalReference}\nNão é valor devido nem substitui a consulta ao PGMEI.`;
       }
-      for (const id of ["simples-competence", "simples-monthly-revenue", "simples-conditions"]) {
+      for (const id of ["simples-competence", "simples-monthly-revenue", "simples-st-revenue", "simples-conditions"]) {
         $(id).addEventListener("input", renderSimples);
       }
       for (const id of ["mei-competence", "mei-active", "mei-activity", "mei-ordinary"]) {
